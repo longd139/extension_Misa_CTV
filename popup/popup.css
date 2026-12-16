@@ -1,4 +1,7 @@
 /* popup.css - Modern styling for CTV Price Popup */
+.stocktake-popup-card { margin-top: 12px; }
+.stocktake-popup-feedback { color: #be123c; font-size: 12px; line-height: 1.6; margin-top: 10px; }
+.stocktake-popup-feedback[hidden] { display: none; }
 
 :root {
   --primary: #4f46e5;

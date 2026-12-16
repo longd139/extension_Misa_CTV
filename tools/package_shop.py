@@ -14,6 +14,7 @@ ALLOWED_SUFFIXES = {'.js', '.css', '.html', '.png', '.svg', '.woff', '.woff2'}
 
 
 def package():
+    subprocess.run(['node', str(ROOT / 'tools' / 'build_stocktake.js'), '--check'], check=True)
     manifest = json.loads((ROOT / 'manifest.json').read_text(encoding='utf-8-sig'))
     version = manifest['version']
     if not re.fullmatch(r'\d+(?:\.\d+){0,3}', version):

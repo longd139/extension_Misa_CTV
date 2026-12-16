@@ -347,7 +347,9 @@ async function run() {
       ctrl.openModal('list', Domain.FILTER_KEYS.IN_DELIVERY);
       await new Promise((r) => setTimeout(r, 20));
       assert.ok(modalRoot.innerHTML.includes('Đang giao (0 đơn)'));
-      assert.ok(modalRoot.innerHTML.includes('Ca giao đang mở:'));
+      assert.ok(!modalRoot.innerHTML.includes('Ca giao đang mở:'));
+      assert.ok(modalRoot.innerHTML.includes('Tổng đơn hiệu lực:'));
+      assert.ok(!modalRoot.innerHTML.includes('đơn chưa báo KQ</span>'));
       assert.ok(modalRoot.innerHTML.includes('pd-close-shift-btn'));
       assert.ok(modalRoot.innerHTML.includes('Xác nhận hoàn thành ca'));
 

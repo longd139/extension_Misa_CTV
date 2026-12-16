@@ -463,6 +463,10 @@
   opacity: 0.85 !important;
 }
 
+.ctv-invoice-modal-overlay[data-pd-context="giao_sg_invoice_lookup"] {
+  z-index: 2147483400 !important;
+}
+
 .ctv-invoice-modal-overlay {
   position: fixed !important;
   top: 0 !important;

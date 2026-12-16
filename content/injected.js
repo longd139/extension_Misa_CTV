@@ -6,6 +6,8 @@
 (function () {
   'use strict';
 
+  if (window.origin === 'null' || !/^https?:\/\//.test(window.location.origin || '')) return;
+
   if (window.__CTV_INJECTOR_LOADED__) return;
   window.__CTV_INJECTOR_LOADED__ = true;
 
@@ -126,7 +128,7 @@
       const rawUrl = extractUrlString(urlInput);
       const parsed = new URL(rawUrl, window.location.origin);
       const branchId = parsed.searchParams.get('BranchID') || '';
-      const targetOrigin = window.location.origin && window.location.origin !== 'null' ? window.location.origin : '*';
+      const targetOrigin = window.location.origin;
       window.postMessage({
         type: '__PD_POS_CUSTOMER_OBSERVED__',
         payload: {
@@ -231,7 +233,7 @@
 
   function postSaveSyncMessage(type, payload) {
     try {
-      const targetOrigin = window.location.origin && window.location.origin !== 'null' ? window.location.origin : '*';
+      const targetOrigin = window.location.origin;
       window.postMessage({ type, payload }, targetOrigin);
     } catch (e) {}
   }

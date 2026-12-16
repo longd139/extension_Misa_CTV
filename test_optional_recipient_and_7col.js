@@ -225,7 +225,7 @@ async function runTest(name, fn) {
 
       assert.ok(modalStub.innerHTML.includes('Giao SG · Demo — 1 chờ bàn giao · 0 đang giao'));
       assert.ok(modalStub.innerHTML.includes('<span>Số HĐ</span>'));
-      assert.ok(modalStub.innerHTML.includes('<th>CTV (người gửi)</th>'));
+      assert.ok(modalStub.innerHTML.includes('<th class="pd-nowrap-heading">CTV (người gửi)</th>'));
       assert.ok(modalStub.innerHTML.includes('<th>Khách hàng</th>'));
       assert.ok(modalStub.innerHTML.includes('<th>SĐT</th>'));
       assert.ok(modalStub.innerHTML.includes('<th class="pd-num">Giá</th>'));
@@ -234,7 +234,7 @@ async function runTest(name, fn) {
 
       // Recipient is null -> Khách hàng "Chưa bổ sung", SĐT "—", NOT CTV Ngọc Lý or 0909000111!
       assert.ok(modalStub.innerHTML.includes('Chưa bổ sung'));
-      assert.ok(modalStub.innerHTML.includes('Thiếu thông tin người nhận'));
+      assert.ok(!modalStub.innerHTML.includes('Thiếu thông tin người nhận'));
       // COD 0 must display "0 đ", NOT 900.000 đ!
       assert.ok(modalStub.innerHTML.includes('<b>0 đ</b>'));
       // Footer total row must render

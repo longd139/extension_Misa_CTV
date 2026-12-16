@@ -3,6 +3,10 @@
 (function () {
   'use strict';
 
+  // Sandboxed/about:blank frames may have an opaque effective origin even when
+  // location displays an HTTPS URL. They cannot use the same-origin POS bridge.
+  if (window.origin === 'null' || !/^https?:\/\//.test(window.location.origin || '')) return;
+
   // Ignore non-POS third-party widgets and support iframes (misacdn, zalo, facebook, etc.)
   if (window.location.hostname.includes('misacdn.net') || 
       window.location.hostname.includes('facebook.com') || 
@@ -1026,9 +1030,6 @@
     overlay.id = 'ctv-invoice-detail-overlay';
     overlay.className = 'ctv-invoice-modal-overlay';
     overlay.setAttribute('data-pd-context', context || 'revenue_expenditure');
-    if (allowOutsideRevenueRoute) {
-      overlay.style.zIndex = '2147483647';
-    }
 
     overlay.innerHTML = `
       <div class="ctv-invoice-card" role="dialog" aria-modal="true">
@@ -2511,6 +2512,7 @@
     const api = {
       listRecords: (tenant) => pdSend('PD_LIST_RECORDS', { tenant }),
       getRecordWithEvents: (recordKey) => pdSend('PD_GET_RECORD', { recordKey }),
+      getProductImages: (skus) => pdSend('PD_GET_PRODUCT_IMAGES', { skus }),
       getPendingIntents: (tenant) => pdSend('PD_GET_INTENTS', { tenant }),
       reportOutcome: (p) => pdSend('PD_REPORT_OUTCOME', p),
       updateRecipient: (p) => pdSend('PD_UPDATE_RECIPIENT', p),
@@ -2996,35 +2998,9 @@
 
     function injectMenuItem() {
       try {
-        const menuScroll = document.getElementById('menuScroll');
-        if (!menuScroll) return;
-        if (document.getElementById('pd-menu-item-partial')) {
-          refreshBadge();
-          return;
-        }
-
-        const itemWrap = document.createElement('div');
-        itemWrap.id = 'pd-menu-item-partial';
-        itemWrap.className = 'misa-div item-wrap pd-menu-item';
-        itemWrap.title = 'Quản lý đơn Giao SG (Dữ liệu trên máy này)';
-        itemWrap.innerHTML = `
-          <div class="misa-div menu-item">
-            <div class="misa-div menu-icon ctv-export-icon-wrap">
-              <span class="ctv-export-icon-emoji">📦</span>
-              <span id="pd-menu-badge-count" class="pd-menu-badge" style="display:${badgeCount > 0 ? 'inline-block' : 'none'};">${badgeCount}</span>
-            </div>
-            <div class="misa-div menu-label text-center">Giao SG</div>
-          </div>
-        `;
-        itemWrap.addEventListener('click', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          uiController.openModal('list');
-        });
-        menuScroll.appendChild(itemWrap);
-        refreshBadge();
+        if (window.CTVDeliveryLauncher?.mount(document, () => uiController.openModal('list'), badgeCount)) refreshBadge();
       } catch (err) {
-        console.warn('[PartialDelivery] Menu inject error:', err);
+        console.warn('[PartialDelivery] Header button inject error:', err);
       }
     }
 

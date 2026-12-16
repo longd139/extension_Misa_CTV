@@ -1,7 +1,5 @@
 // test_invoice_logic.js - Unit tests for Invoice Detail Viewer & Mappings
 
-const fs = require('fs');
-const path = require('path');
 const assert = require('assert');
 
 console.log('=== BẮT ĐẦU KIỂM TRA TÍNH NĂNG XEM HÓA ĐƠN MSHOPKEEPER ===\n');
@@ -28,10 +26,13 @@ assert.strictEqual(formatVND(1200000), (1200000).toLocaleString('vi-VN'));
 assert.strictEqual(formatVND(0), '0');
 console.log('   ✓ escapeHtml và formatVND hoạt động chính xác!\n');
 
-// 2. Test CustomerReceipt/getdebit mapping with real response data
-console.log('2. Kiểm tra map RefNo -> RefID từ resp_thu_no.txt:');
-const respThuNoRaw = fs.readFileSync(path.join(__dirname, 'resp_thu_no.txt'), 'utf8');
-const respThuNo = JSON.parse(respThuNoRaw);
+// 2. Synthetic CustomerReceipt/getdebit fixture; no private response files required.
+console.log('2. Kiểm tra map RefNo -> RefID với dữ liệu giả lập:');
+const respThuNo = { Success: true, Data: [
+  { RefNo: '2611010190', RefID: 'synthetic-ref-A' },
+  { RefNo: '2611010198', RefID: 'synthetic-ref-B' },
+  { RefNo: '2611010635', RefID: 'synthetic-ref-C' }
+] };
 
 assert.strictEqual(respThuNo.Success, true, 'API response Success phải là true');
 assert.strictEqual(Array.isArray(respThuNo.Data), true, 'Data phải là một mảng');
@@ -43,17 +44,21 @@ respThuNo.Data.forEach(item => {
   }
 });
 
-assert.strictEqual(Object.keys(invoiceRefMap).length, 83, 'Phải map đủ 83 hóa đơn nợ');
-assert.strictEqual(invoiceRefMap['2611010190'], '325439ff-35e7-43ca-bf2b-ab36df53578d');
-assert.strictEqual(invoiceRefMap['2611010198'], '3c836627-a738-4b4a-9f34-86d48b567972');
-assert.strictEqual(invoiceRefMap['2611010635'], 'e67cc0fc-526c-4a4f-bd94-69ba6d9198e1');
-console.log(`   ✓ Map thành công ${Object.keys(invoiceRefMap).length}/83 hóa đơn.`);
+assert.strictEqual(Object.keys(invoiceRefMap).length, 3, 'Phải map đủ 3 hóa đơn giả lập');
+assert.strictEqual(invoiceRefMap['2611010190'], 'synthetic-ref-A');
+assert.strictEqual(invoiceRefMap['2611010198'], 'synthetic-ref-B');
+assert.strictEqual(invoiceRefMap['2611010635'], 'synthetic-ref-C');
+console.log(`   ✓ Map thành công ${Object.keys(invoiceRefMap).length}/3 hóa đơn.`);
 console.log(`   ✓ Hóa đơn #2611010190 -> RefID: ${invoiceRefMap['2611010190']}\n`);
 
-// 3. Test SAInvoice/getdetail parsing with real response data
-console.log('3. Kiểm tra trích xuất dữ liệu từ resp_api_hoa_don.txt:');
-const respInvoiceRaw = fs.readFileSync(path.join(__dirname, 'resp_api_hoa_don.txt'), 'utf8');
-const respInvoice = JSON.parse(respInvoiceRaw);
+// 3. Synthetic SAInvoice/getdetail fixture.
+console.log('3. Kiểm tra trích xuất hóa đơn giả lập:');
+const respInvoice = { Success: true, Data: {
+  FooterSAInvoiceDetail: { RefNo: '2611010638', FormatRefDate: '19/11/2026 23:02', CustomerName: 'CTV Test',
+    Tel: '0000000000', EmployeeName: 'Test Staff', Cashier: 'Test Cashier', TotalItemAmount: 1200000, DebitAmount: 1200000, BillPayAmount: 1200000 },
+  SAInvoiceDetails: [{ SKUCode: 'TEST-XL', InventoryItemName: 'Synthetic product (XL)', UnitPrice: 1200000, Quantity: 1, Amount: 1200000 }],
+  SAInvoicePayment: [{ PaymentName: 'Ghi nợ' }]
+} };
 
 assert.strictEqual(respInvoice.Success, true);
 const data = respInvoice.Data;
@@ -63,16 +68,16 @@ const payments = data.SAInvoicePayment;
 
 assert.strictEqual(footer.RefNo, '2611010638');
 assert.strictEqual(footer.FormatRefDate, '19/11/2026 23:02');
-assert.strictEqual(footer.CustomerName, 'CTV Đức Mạnh');
-assert.strictEqual(footer.Tel, '0349356514');
-assert.strictEqual(footer.EmployeeName, 'Chi Thu');
-assert.strictEqual(footer.Cashier, 'Nguyễn Diệu Huyền Trang');
+assert.strictEqual(footer.CustomerName, 'CTV Test');
+assert.strictEqual(footer.Tel, '0000000000');
+assert.strictEqual(footer.EmployeeName, 'Test Staff');
+assert.strictEqual(footer.Cashier, 'Test Cashier');
 assert.strictEqual(footer.TotalItemAmount, 1200000);
 assert.strictEqual(footer.DebitAmount, 1200000);
 
 assert.strictEqual(details.length, 1);
-assert.strictEqual(details[0].SKUCode, '5QDC01-U7I-XL');
-assert.strictEqual(details[0].InventoryItemName, '5 Quần đùi cá (U7I/XL)');
+assert.strictEqual(details[0].SKUCode, 'TEST-XL');
+assert.strictEqual(details[0].InventoryItemName, 'Synthetic product (XL)');
 assert.strictEqual(details[0].UnitPrice, 1200000);
 assert.strictEqual(details[0].Quantity, 1);
 assert.strictEqual(details[0].Amount, 1200000);

@@ -6,12 +6,53 @@
   if (typeof module === 'object' && module.exports) {
     const Domain = require('./domain.js');
     const MisaEdit = require('./misa-edit.js');
-    module.exports = factory(Domain, MisaEdit);
+    module.exports = factory(Domain, MisaEdit, require('./line-tools.js'));
   } else {
-    root.PartialDeliveryUI = factory(root.PartialDeliveryDomain, root.PartialDeliveryMisaEdit);
+    root.PartialDeliveryUI = factory(root.PartialDeliveryDomain, root.PartialDeliveryMisaEdit, root.PartialDeliveryLineTools);
   }
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (Domain, MisaEdit) {
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (Domain, MisaEdit, LineTools) {
   'use strict';
+
+  const HISTORY_ACTIONS = Object.freeze({
+    CREATE_TRACKING: 'Thêm đơn giao SG',
+    REPORT_OUTCOME: 'Cập nhật kết quả giao / hàng hoàn',
+    MARK_ALL_ACCEPTED: 'Khách nhận toàn bộ',
+    RECEIVE_RETURN: 'Shop nhận hàng hoàn',
+    CONFIRM_RESTOCK: 'Xác nhận nhập kho',
+    ADJUST_QUANTITIES: 'Điều chỉnh số lượng',
+    RECONCILE_MISMATCH: 'Đối soát chênh lệch',
+    RECONCILE_CHECK: 'Kiểm tra đối soát',
+    CANCEL_REQUEST_OBSERVED: 'Ghi nhận yêu cầu hủy',
+    CANCEL_CONFIRMED: 'Xác nhận hủy đơn',
+    GOODS_CUSTODY_CONFIRMED: 'Xác nhận tình trạng hàng',
+    UPDATE_RECIPIENT: 'Cập nhật người nhận',
+    UPDATE_SHIPPING_INFO: 'Cập nhật thông tin giao hàng',
+    HANDOVER_BATCH: 'Bàn giao cho shipper',
+    UNDO_HANDOVER: 'Hoàn tác bàn giao',
+    COMPLETE_DELIVERY_SHIFT: 'Hoàn thành ca giao',
+    VOID_DELIVERY_SHIFT: 'Hủy ca giao',
+    SHOP_EXCHANGE_RECORDED: 'Ghi nhận shop đổi hàng',
+    MISA_AMENDMENT_VERIFIED: 'Xác minh thay đổi hóa đơn MISA',
+    MISA_REFRESH_SYNCED: 'Cập nhật từ MISA'
+  });
+
+  function sortRecordsOldestFirst(records) {
+    const time = record => {
+      const created = Date.parse(record.createdAt);
+      if (Number.isFinite(created)) return created;
+      const legacy = Date.parse(record.refDate);
+      return Number.isFinite(legacy) ? legacy : 0;
+    };
+    return [...(records || [])].sort((a, b) => time(a) - time(b) ||
+      String(a.recordKey || a.refId || '').localeCompare(String(b.recordKey || b.refId || '')));
+  }
+
+  function canQuickAccept(record) {
+    return Boolean(record && Domain.matchesFilter(record, Domain.FILTER_KEYS.IN_DELIVERY) &&
+      Domain.getMisaStatus(record) !== Domain.MISA_STATUS.CANCEL_PENDING_VERIFICATION &&
+      Array.isArray(record.lines) && record.lines.length &&
+      record.lines.every(line => line.receivedQty === 0 && line.restockedQty === 0 && line.returnExpectedQty === 0));
+  }
 
   function formatAge(isoStr, nowMs) {
     if (!isoStr) return '';
@@ -144,11 +185,22 @@
     let selectedHandoverKeys = new Set();
     let handoverSnapshotKeys = null;
     let handoverSubmitting = false;
+    const acceptingKeys = new Set();
+    const productImages = new Map();
+    const loadingImages = new Set();
+    const returningKeys = new Set();
+    const codDrafts = new Map();
+    const shipDrafts = new Map();
+    const viewingInvoiceKeys = new Set();
+    let viewingInvoiceSequence = 0;
+    let productPreview = null;
     let cachedRecords = [];
     let cachedHandoverBatches = [];
     let cachedPendingIntents = [];
     let modalRoot = null;
     let lastBatchOpId = null;
+    let pendingReturnBatch = null;
+    let batchReceiving = false;
     let lastHandoverOpId = null;
 
     // State for "Thêm hóa đơn vào Giao SG" date picker
@@ -196,7 +248,7 @@
 
     async function refreshData() {
       const tenant = getTenant();
-      cachedRecords = await api.listRecords(tenant);
+      cachedRecords = sortRecordsOldestFirst(await api.listRecords(tenant));
       cachedHandoverBatches = typeof api.listHandoverBatches === 'function'
         ? await api.listHandoverBatches(tenant).catch(() => [])
         : [];
@@ -226,6 +278,7 @@
     }
 
     function closeModal() {
+      if (productPreview) productPreview.close();
       if (modalRoot && modalRoot.parentNode) {
         modalRoot.parentNode.removeChild(modalRoot);
       }
@@ -255,9 +308,6 @@
       if (s.hasUnresolved) parts.push(`<span class="pd-badge pd-badge-unresolved">Chưa báo KQ (${s.totalUnresolvedQty})</span>`);
       if (s.hasAwaitingReturn) parts.push(`<span class="pd-badge pd-badge-return">Chờ trả (${s.totalOutstandingReturnQty})</span>`);
       if (s.isCompleted && !s.isNotDispatchedArchived) parts.push(`<span class="pd-badge pd-badge-done">Hoàn tất</span>`);
-      if (record.shippingConfig && !Domain.isRecipientComplete(record.shippingConfig.recipient)) {
-        parts.push(`<span class="pd-badge pd-badge-unresolved">Thiếu thông tin người nhận</span>`);
-      }
       if (record.needsReconciliation) parts.push(`<span class="pd-badge pd-badge-warn">Cần đối chiếu</span>`);
       return parts.join('');
     }
@@ -383,7 +433,7 @@
                 <input id="pd-actor-name-input" class="pd-input" style="width:110px;color:#0f172a;" value="${esc(actor.name || '')}" placeholder="Nhập tên..." />
               </label>
               <button class="pd-btn pd-btn-primary" id="pd-nav-add">+ Thêm từ hóa đơn</button>
-              <button class="pd-btn pd-btn-success" id="pd-nav-batch">Nhận hàng nhiều đơn</button>
+              <button class="pd-btn pd-btn-success" id="pd-nav-batch">Xác nhận trả</button>
               <button class="pd-btn" id="pd-nav-backup">Sao lưu / CSV</button>
               <button type="button" class="pd-close-x" id="pd-nav-close" aria-label="Đóng" title="Đóng">×</button>
             </div>
@@ -519,7 +569,7 @@
         filtered.length === 0
           ? `<tr><td colspan="7" style="text-align:center;color:#64748b;padding:36px 16px;font-size:13px;">Không có hồ sơ nào phù hợp bộ lọc.</td></tr>`
           : filtered
-              .map((r) => {
+              .map((r, rowIndex) => {
                 const sc = r.shippingConfig || null;
                 const senderName = sc && sc.sender && sc.sender.name
                   ? sc.sender.name
@@ -562,7 +612,7 @@
                             : ''
                         }
                         <div>
-                          <b>${esc(r.refNo)}</b>
+                          <button type="button" class="pd-open-link pd-view-invoice-btn" data-key="${esc(r.recordKey)}" title="Xem sản phẩm trên hóa đơn" ${viewingInvoiceKeys.has(r.recordKey) ? 'disabled' : ''}>${esc(r.refNo)}${viewingInvoiceKeys.has(r.recordKey) ? ' …' : ''}</button>
                           <div style="font-size:11px;color:#64748b;">${esc(formatDateShort(r.refDate || r.createdAt))} · ${esc(formatAge(r.createdAt))}</div>
                         </div>
                       </div>
@@ -579,13 +629,17 @@
                     <td class="pd-num">${priceHtml}</td>
                     <td>${renderRecordBadges(r)}</td>
                     <td>
-                      <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
-                        <button class="pd-btn pd-btn-primary pd-btn-sm pd-open-detail-btn" data-key="${esc(r.recordKey)}">Chi tiết</button>
+                      <div class="pd-row-actions">
+                        ${canQuickAccept(r) ? `<button type="button" class="pd-btn pd-btn-success pd-btn-sm pd-quick-accept-btn" data-key="${esc(r.recordKey)}" title="Khách nhận toàn bộ đơn" ${acceptingKeys.has(r.recordKey) ? 'disabled' : ''}>${acceptingKeys.has(r.recordKey) ? 'Đang lưu…' : 'Đã nhận'}</button>` : ''}
+                        <button type="button" class="pd-btn pd-btn-sm pd-record-menu-toggle" data-menu-id="pd-record-actions-${rowIndex}" aria-label="Thao tác đơn ${esc(r.refNo)}" aria-haspopup="true" aria-expanded="false">⋯</button>
+                        <div id="pd-record-actions-${rowIndex}" class="pd-record-menu" popover="auto" aria-label="Thao tác đơn ${esc(r.refNo)}">
+                        <button type="button" class="pd-btn pd-btn-sm pd-open-detail-btn" data-key="${esc(r.recordKey)}">Chi tiết</button>
                         ${
                           Domain.getMisaStatus(r) !== Domain.MISA_STATUS.CANCELLED
                             ? `<button class="pd-btn pd-btn-sm pd-open-edit-rec-btn" data-key="${esc(r.recordKey)}">${r.shippingConfig ? 'Sửa giao SG' : 'Bổ sung giao SG'}</button>`
                             : ''
                         }
+                        </div>
                       </div>
                     </td>
                   </tr>`;
@@ -626,8 +680,12 @@
               <td class="pd-num">
                 ${
                   codCount > 0
-                    ? `<div><b>${esc(Domain.formatVndInput(totalCodSum))} đ</b></div>
-                       <div style="font-size:11px;font-weight:500;color:#64748b;">Tổng COD (Hàng ${esc(Domain.formatVndInput(totalGoodsCodSum))} + Ship ${esc(Domain.formatVndInput(totalShipFeeSum))})${totalSeparateShipSum > 0 ? ` · Ship riêng ${esc(Domain.formatVndInput(totalSeparateShipSum))}đ` : ''}</div>`
+                    ? `<div class="pd-total-breakdown">
+                         <div class="pd-total-small">Tổng hàng: ${esc(Domain.formatVndInput(totalGoodsCodSum))} đ</div>
+                         <div class="pd-total-small">Tổng ship: ${esc(Domain.formatVndInput(totalShipFeeSum))} đ</div>
+                         <div class="pd-total-grand">Tổng cộng: <b>${esc(Domain.formatVndInput(totalCodSum))} đ</b></div>
+                         ${totalSeparateShipSum > 0 ? `<div class="pd-total-small">Ship riêng: ${esc(Domain.formatVndInput(totalSeparateShipSum))} đ</div>` : ''}
+                       </div>`
                     : ''
                 }
                 ${
@@ -642,7 +700,7 @@
 
       const openShiftBannerHtml = shiftState.hasBlockingShift && !isInDeliveryTab
         ? `<div class="pd-banner pd-banner-warn" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-            <span><b>Ca giao trước chưa hoàn thành.</b> Vui lòng xác nhận kết quả và hoàn thành ca trước khi bàn giao ca mới. (${esc(shiftState.blockingReason)})</span>
+            <span><b>Ca giao trước chưa hoàn thành.</b> Xác nhận kết quả và hoàn thành ca trước khi bàn giao ca mới.</span>
             <button type="button" class="pd-btn pd-btn-sm pd-btn-primary" id="pd-view-open-shift-btn">Xem ca đang giao</button>
           </div>`
         : '';
@@ -657,11 +715,6 @@
                 <div class="pd-card" style="margin-bottom:10px;border-left:4px solid ${sh.canClose ? '#16a34a' : '#f59e0b'};background:${sh.canClose ? '#f0fdf4' : '#fffbeb'};">
                   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
                     <div>
-                      <div style="font-size:13px;font-weight:700;color:#0f172a;">
-                        Ca giao đang mở: <code>${esc(sh.batchId)}</code>
-                        ${sh.isLegacyInferred ? '<span class="pd-badge pd-badge-unresolved" style="margin-left:6px;">Ca cũ</span>' : ''}
-                        ${sh.canClose ? '<span class="pd-badge pd-badge-done" style="margin-left:6px;">Đủ kết quả · Chờ đóng ca</span>' : `<span class="pd-badge pd-badge-warn" style="margin-left:6px;">Còn ${sh.unresolvedCount} đơn chưa báo KQ</span>`}
-                      </div>
                       <div style="font-size:12px;color:#334155;margin-top:4px;">
                         Bàn giao lúc: <b>${esc(formatDateShort(sh.handedOverAt))}</b> · Tổng đơn hiệu lực: <b>${sh.recordCount}</b> · Đã báo KQ: <b>${sh.resolvedCount}</b> · Chưa báo KQ: <b>${sh.unresolvedCount}</b>${sh.cancelledCount > 0 ? ` · Đã hủy: ${sh.cancelledCount}` : ''}
                       </div>
@@ -722,7 +775,7 @@
                   <span>Số HĐ</span>
                 </div>
               </th>
-              <th>CTV (người gửi)</th>
+              <th class="pd-nowrap-heading">CTV (người gửi)</th>
               <th>Khách hàng</th>
               <th>SĐT</th>
               <th class="pd-num">Giá</th>
@@ -737,7 +790,7 @@
           currentFilter !== Domain.FILTER_KEYS.CANCELLED
             ? `<div style="display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap;">
                 ${shiftState.hasBlockingShift ? `<span style="font-size:12px;color:#b45309;">Đang khóa bàn giao ca mới vì ca trước chưa hoàn thành.</span>` : ''}
-                <button class="pd-btn pd-btn-warning" id="pd-nav-handover" ${shiftState.hasBlockingShift ? `disabled title="${esc(shiftState.blockingReason)}"` : ''}>Bàn giao shipper (${isAwaitingTab ? selectedHandoverKeys.size : counts.awaiting_handover.records})</button>
+                <button class="pd-btn pd-btn-warning" id="pd-nav-handover" ${shiftState.hasBlockingShift ? 'disabled title="Hoàn thành ca đang giao trước khi bàn giao ca mới"' : ''}>Bàn giao shipper (${isAwaitingTab ? selectedHandoverKeys.size : counts.awaiting_handover.records})</button>
               </div>`
             : ''
         }
@@ -756,6 +809,26 @@
       `;
     }
 
+    function requestLineImages(record) {
+      if (!LineTools || typeof api.getProductImages !== 'function' || String(getTenant()?.companyCode || '').toLowerCase() !== 'cobedenim') return;
+      const skus = [...new Set(record.lines.map(line => line.skuCode).filter(sku => sku && !productImages.has(sku) && !loadingImages.has(sku)))].slice(0,100);
+      if (!skus.length) return;
+      skus.forEach(sku => loadingImages.add(sku));
+      Promise.resolve().then(() => api.getProductImages(skus)).then(images => {
+        for (const sku of skus) productImages.set(sku, images?.[sku] || '');
+      }).catch(() => skus.forEach(sku => productImages.set(sku, ''))).finally(() => {
+        skus.forEach(sku => loadingImages.delete(sku));
+        if (modalRoot && currentView === 'detail' && selectedRecordKey === record.recordKey) {
+          modalRoot.querySelectorAll('.pd-line-image').forEach(image => {
+            const url = productImages.get(image.getAttribute('data-sku'));
+            if (!url) return;
+            image.src = url; image.hidden = false;
+            if (image.nextElementSibling) image.nextElementSibling.hidden = true;
+          });
+        }
+      });
+    }
+
     function renderDetailView() {
       const esc = Domain.escapeHtml;
       const r = cachedRecords.find((x) => x.recordKey === selectedRecordKey);
@@ -763,44 +836,31 @@
         return `<p>Không tìm thấy hồ sơ.</p><button class="pd-btn" id="pd-back-list">Quay lại</button>`;
       }
 
-      const isCancelledTerminal = Domain.getMisaStatus(r) === Domain.MISA_STATUS.CANCELLED;
-      const canMarkAllAccepted = !isCancelledTerminal && r.lines.every((l) => l.receivedQty === 0 && l.restockedQty === 0);
+      requestLineImages(r);
 
-      const linesHtml = r.lines
-        .map((l) => {
-          const d = Domain.computeLineDerived(l);
-          const hasMisaDiff = l.misaQty !== undefined && l.misaQty !== null && l.misaQty !== l.sentQty;
-          const badge = l.removedFromMisa ? ' <span class="pd-badge pd-badge-warn">Không còn trên hóa đơn</span>' : '';
-          return `
-            <tr data-line-id="${esc(l.lineId)}">
-              <td>${renderProductTitleHtml(l.itemName, l.skuCode || l.lineId, badge)}</td>
-              <td class="pd-num">
-                <b>${l.sentQty}</b>
-                ${hasMisaDiff ? `<div style="font-size:11px;color:#b45309;">SL MISA: ${l.misaQty} (${l.misaQty - l.sentQty > 0 ? `+${l.misaQty - l.sentQty}` : (l.misaQty - l.sentQty)})</div>` : ''}
-              </td>
-              <td class="pd-num">
-                ${
-                  isCancelledTerminal
-                    ? l.acceptedQty
-                    : `<input type="number" min="0" max="${l.sentQty}" class="pd-input pd-input-qty pd-inp-accepted" data-line-id="${esc(l.lineId)}" value="${l.acceptedQty}" />`
-                }
-              </td>
-              <td class="pd-num">
-                ${
-                  isCancelledTerminal
-                    ? l.returnExpectedQty
-                    : `<input type="number" min="0" max="${l.sentQty}" class="pd-input pd-input-qty pd-inp-return-exp" data-line-id="${esc(l.lineId)}" value="${l.returnExpectedQty}" />`
-                }
-              </td>
-              <td class="pd-num">${d.unresolvedQty}</td>
-              <td class="pd-num">${l.receivedQty}</td>
-              <td class="pd-num">${d.outstandingReturnQty}</td>
-              <td>
-                ${isCancelledTerminal ? '—' : `<button class="pd-btn pd-btn-sm pd-btn-adjust-open" data-line-id="${esc(l.lineId)}">Sửa sai</button>`}
-              </td>
-            </tr>`;
-        })
-        .join('');
+      const isCancelledTerminal = Domain.getMisaStatus(r) === Domain.MISA_STATUS.CANCELLED;
+      const hasReportedReturns = r.lines.some(line => line.returnExpectedQty > 0);
+      const canMarkAllAccepted = !isCancelledTerminal && (hasReportedReturns
+        ? r.lines.some(line => Domain.computeLineDerived(line).unresolvedQty > 0)
+        : r.lines.every(line => line.receivedQty === 0 && line.restockedQty === 0));
+      const linesHtml = r.lines.map(line => {
+        const value = LineTools.invoiceLineValue(line);
+        const image = productImages.get(line.skuCode) || '';
+        const disabled = isCancelledTerminal || Domain.getMisaStatus(r) === Domain.MISA_STATUS.CANCEL_PENDING_VERIFICATION ||
+          Domain.getHandoverStatus(r) !== Domain.HANDOVER_STATUS.HANDED_OVER || line.removedFromMisa ||
+          (line.misaQty !== undefined && line.misaQty !== null && line.misaQty !== line.sentQty);
+        return `<tr data-line-id="${esc(line.lineId)}">
+          <td><div class="pd-detail-product">
+            <div class="pd-line-image-wrap"><img class="pd-line-image" data-sku="${esc(line.skuCode)}" ${image ? 'src="'+esc(image)+'"' : 'hidden'} alt="${esc(line.itemName)}" role="button" tabindex="0" aria-label="Xem ảnh lớn: ${esc(line.itemName)}" title="Bấm để phóng to ảnh" loading="lazy" referrerpolicy="no-referrer"><span class="pd-line-image-placeholder" ${image ? 'hidden' : ''} aria-label="Chưa có ảnh">Ảnh</span></div>
+            <div>${renderProductTitleHtml(line.itemName,line.skuCode || line.lineId,line.removedFromMisa ? '<span class="pd-badge pd-badge-warn">Không còn trên hóa đơn</span>' : '')}</div>
+          </div></td>
+          <td class="pd-num"><b>${line.sentQty}</b></td>
+          <td class="pd-num">${value === null ? '<span class="pd-muted">Chưa có giá trị HĐ</span>' : '<b>'+esc(Domain.formatVndInput(value))+' đ</b>'}</td>
+          <td><div class="pd-return-cell">
+            <button type="button" class="pd-btn pd-btn-warning pd-btn-sm pd-return-line-btn" data-line-id="${esc(line.lineId)}" ${disabled || (line.sentQty===1 && line.returnExpectedQty===1) ? 'disabled' : ''}>${line.sentQty===1 && line.returnExpectedQty===1 ? 'Đã báo hoàn' : 'Hoàn'}</button>
+          </div></td>
+        </tr>`;
+      }).join('');
 
       return `
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
@@ -819,21 +879,26 @@
             : ''
         }
 
-        <div class="pd-card">
-          <div><b>Hóa đơn:</b> ${esc(r.refNo)} | <b>Ngày:</b> ${esc(formatDateShort(r.refDate || r.createdAt))} | <b>CTV:</b> ${esc((r.shippingConfig && r.shippingConfig.sender && r.shippingConfig.sender.name) || r.customerName || '—')} | <b>Revision:</b> v${r.revision}</div>
+        <div class="pd-card pd-order-summary">
+          <div class="pd-order-summary-head">
+            <div><span class="pd-summary-label">Hóa đơn</span><strong class="pd-summary-invoice">${esc(r.refNo)}</strong></div>
+            <span class="pd-summary-date">${esc(formatDateShort(r.refDate || r.createdAt))}</span>
+          </div>
+          <div class="pd-order-summary-grid">
+            <div><span class="pd-summary-label">CTV gửi hàng</span><div class="pd-summary-value">${esc((r.shippingConfig && r.shippingConfig.sender && r.shippingConfig.sender.name) || r.customerName || '—')}</div></div>
           ${
             r.shippingConfig
-              ? `<div style="margin-top:6px;font-size:12px;color:#334155;">
-                  <b>Người nhận:</b> ${
+              ? `<div><span class="pd-summary-label">Người nhận</span><div class="pd-summary-value">${
                     r.shippingConfig.recipient
-                      ? `${esc(r.shippingConfig.recipient.name || 'Chưa có tên')} (${esc(r.shippingConfig.recipient.tel || '—')}) — ${esc(r.shippingConfig.recipient.fullAddress || r.shippingConfig.recipient.address || 'Chưa có địa chỉ')}`
-                      : '<i>Chưa bổ sung</i>'
-                  } |
-                  <b>COD:</b> ${r.shippingConfig.totalCod !== null && r.shippingConfig.totalCod !== undefined ? `${Domain.formatVndInput(r.shippingConfig.totalCod)} đ` : 'Chưa khai báo COD'}${r.shippingConfig.separateShippingFee ? ` (+ ship riêng ${Domain.formatVndInput(r.shippingConfig.separateShippingFee)} đ)` : ''} |
-                  <b>Giao 1 phần (cấu hình):</b> ${r.shippingConfig.allowPartialDelivery ? 'Có' : 'Không'}
+                      ? `${esc(r.shippingConfig.recipient.name || 'Chưa có tên')}<span class="pd-summary-contact">${esc(r.shippingConfig.recipient.tel || '—')}</span></div><div class="pd-summary-address">${esc(r.shippingConfig.recipient.fullAddress || r.shippingConfig.recipient.address || 'Chưa có địa chỉ')}`
+                      : 'Chưa bổ sung'
+                  }</div></div>
+                  <div><span class="pd-summary-label">COD cần thu</span><div class="pd-summary-cod">${r.shippingConfig.totalCod !== null && r.shippingConfig.totalCod !== undefined ? `${Domain.formatVndInput(r.shippingConfig.totalCod)} đ` : 'Chưa khai báo COD'}</div>
+                  ${r.shippingConfig.separateShippingFee ? `<div class="pd-summary-address">Ship thu riêng ${Domain.formatVndInput(r.shippingConfig.separateShippingFee)} đ</div>` : ''}
+                  <span class="pd-summary-option">${r.shippingConfig.allowPartialDelivery ? 'Cho phép giao một phần' : 'Không giao một phần'}</span>
                   ${
                     (r.shippingConfig.expectedReturnQty !== null && r.shippingConfig.expectedReturnQty !== undefined) || r.shippingConfig.expectedReturnItemText
-                      ? ` · <b>Dự kiến hoàn:</b> ${
+                      ? `<div class="pd-summary-address">Dự kiến hoàn: ${
                           r.shippingConfig.expectedReturnQty !== null && r.shippingConfig.expectedReturnQty !== undefined
                             ? `${r.shippingConfig.expectedReturnQty} món`
                             : ''
@@ -841,20 +906,23 @@
                           r.shippingConfig.expectedReturnQty !== null && r.shippingConfig.expectedReturnQty !== undefined && r.shippingConfig.expectedReturnItemText
                             ? ' — '
                             : ''
-                        }${esc(r.shippingConfig.expectedReturnItemText || '')}`
+                        }${esc(r.shippingConfig.expectedReturnItemText || '')}</div>`
                       : ''
                   }
-                  ${isCancelledTerminal ? '' : `<button type="button" class="pd-btn pd-btn-sm" id="pd-detail-edit-rec-btn" style="margin-left:8px;">Sửa giao SG</button>`}
                 </div>`
-              : `<div style="margin-top:6px;font-size:12px;color:#64748b;">Chưa có thông tin giao SG. ${isCancelledTerminal ? '' : `<button type="button" class="pd-btn pd-btn-sm" id="pd-detail-edit-rec-btn" style="margin-left:8px;">Bổ sung giao SG</button>`}</div>`
+              : `<div class="pd-summary-address">Chưa có thông tin giao SG.</div>`
           }
-          <div style="margin-top:6px;font-size:12px;color:#334155;">
-            <b>Bàn giao shipper:</b> ${
+          </div>
+          <div class="pd-order-summary-footer">
+            <span class="pd-summary-handover">${
               Domain.getHandoverStatus(r) === Domain.HANDOVER_STATUS.HANDED_OVER
-                ? `Đã bàn giao lúc ${esc(formatDateShort(r.handedOverAt))} (Đợt: <code>${esc(r.handoverBatchId || '')}</code> · Người giao: ${esc((r.handoverActor && r.handoverActor.name) || '—')})
-                   ${isCancelledTerminal ? '' : `<button type="button" class="pd-btn pd-btn-sm" id="pd-undo-handover-btn" style="margin-left:8px;">Hoàn tác bàn giao</button>`}`
+                ? `Đã bàn giao shipper lúc ${esc(formatDateShort(r.handedOverAt))}`
                 : (Domain.getHandoverStatus(r) === Domain.HANDOVER_STATUS.WAITING ? 'Chờ bàn giao' : 'Chưa xác định bàn giao')
-            }
+            }</span>
+            ${isCancelledTerminal ? '' : `<div class="pd-row-actions">
+              <button type="button" class="pd-btn pd-btn-sm" id="pd-detail-edit-rec-btn">${r.shippingConfig ? 'Sửa giao SG' : 'Bổ sung giao SG'}</button>
+              ${Domain.getHandoverStatus(r) === Domain.HANDOVER_STATUS.HANDED_OVER ? '<button type="button" class="pd-btn pd-btn-sm" id="pd-undo-handover-btn">Hoàn tác bàn giao</button>' : ''}
+            </div>`}
           </div>
         </div>
         <div id="pd-undo-handover-panel" class="pd-card" style="display:none;"></div>
@@ -931,17 +999,25 @@
               <tr>
                 <th>Sản phẩm / SKU đầy đủ</th>
                 <th class="pd-num">Gửi</th>
-                <th class="pd-num">Khách nhận</th>
-                <th class="pd-num">Cần trả</th>
-                <th class="pd-num">Chờ KQ</th>
-                <th class="pd-num">Đã về</th>
-                <th class="pd-num">Còn thiếu</th>
-                <th>Sửa sai</th>
+                <th class="pd-num">Giá trị hàng (HĐ)</th>
+                <th>Hoàn hàng</th>
               </tr>
             </thead>
             <tbody>${linesHtml}</tbody>
           </table>
         </div>
+
+        ${!isCancelledTerminal ? `<div class="pd-card pd-inline-cod">
+          <div class="pd-money-field"><label for="pd-inline-cod-input"><b>COD cần thu</b></label>
+          <input id="pd-inline-cod-input" class="pd-input" inputmode="numeric" type="text" aria-describedby="pd-cod-help" value="${esc(codDrafts.has(r.recordKey) ? codDrafts.get(r.recordKey) : (r.shippingConfig?.totalCod !== null && r.shippingConfig?.totalCod !== undefined ? Domain.formatVndInput(r.shippingConfig.totalCod) : ''))}" ${!r.shippingConfig ? 'disabled' : ''}>
+          <small id="pd-cod-help" class="pd-muted">Tổng tiền shipper cần thu theo cách tính phí ship của đơn.</small></div>
+          <div class="pd-money-field"><label for="pd-inline-ship-input"><b>Phí ship</b></label>
+          <input id="pd-inline-ship-input" class="pd-input" inputmode="numeric" type="text" aria-describedby="pd-ship-help" value="${esc(shipDrafts.has(r.recordKey) ? shipDrafts.get(r.recordKey) : (r.shippingConfig?.shippingFee !== null && r.shippingConfig?.shippingFee !== undefined ? Domain.formatVndInput(r.shippingConfig.shippingFee) : ''))}" ${!r.shippingConfig ? 'disabled' : ''}>
+          <small id="pd-ship-help" class="pd-muted">Phí giao hàng. Nếu cộng ship vào COD, đổi phí sẽ cập nhật COD tương ứng.</small></div>
+          <button type="button" id="pd-save-inline-cod" class="pd-btn pd-btn-primary" ${!r.shippingConfig ? 'disabled' : ''}>Lưu COD &amp; ship</button>
+          <small class="pd-muted">${r.shippingConfig ? 'Báo hoàn không tự đổi COD. Các thay đổi chỉ được ghi nhận khi bấm Lưu COD &amp; ship.' : 'Bổ sung thông tin giao SG trước khi chỉnh COD và phí ship.'}</small>
+          <div id="pd-inline-cod-feedback" role="status" aria-live="polite"></div>
+        </div>` : ''}
 
         ${
           !isCancelledTerminal
@@ -949,15 +1025,17 @@
         ${
           r.shippingConfig && r.shippingConfig.allowPartialDelivery === false
             ? `<div style="margin-bottom:8px;">
-                <input id="pd-outcome-exception-reason" class="pd-input" style="width:100%;" placeholder="Đơn ban đầu không chọn Giao 1 phần: nếu phát sinh trả hàng, nhập lý do ngoại lệ (tối thiểu 1 ký tự)..." />
+                <label for="pd-outcome-exception-reason"><b>Lý do khách trả hàng</b></label>
+                <p id="pd-outcome-reason-help" class="pd-muted">Đơn này ban đầu không cho giao một phần. Nhập lý do vào ô bên dưới trước khi bấm Hoàn để ghi nhận ngoại lệ trả hàng.</p>
+                <input id="pd-outcome-exception-reason" class="pd-input" style="width:100%;" aria-describedby="pd-outcome-reason-help" placeholder="Ví dụ: Khách thử không vừa size" />
               </div>`
             : ''
         }
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
           ${
             !isCancelledTerminal
-              ? `<button class="pd-btn pd-btn-success" id="pd-mark-all-accepted-btn" ${canMarkAllAccepted ? '' : 'disabled title="Không thể dùng vì đã có hàng nhận về/nhập kho"'}>Khách nhận toàn bộ</button>
-                 <button class="pd-btn pd-btn-primary" id="pd-save-outcome-btn">Báo hoàn</button>`
+              ? `<button class="pd-btn pd-btn-success" id="pd-mark-all-accepted-btn" ${canMarkAllAccepted ? '' : 'disabled title="Không thể dùng vì đã có hàng nhận về/nhập kho"'}>${hasReportedReturns ? 'Khách nhận phần còn lại' : 'Khách nhận toàn bộ'}</button>
+                 `
               : ''
           }
           <button class="pd-btn" id="pd-misa-refresh-btn">Cập nhật từ MISA</button>
@@ -1023,7 +1101,7 @@
         ${
           shiftState.hasBlockingShift
             ? `<div class="pd-banner pd-banner-warn" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-                <span>${esc(shiftState.blockingReason)}</span>
+                <span>Hoàn thành ca đang giao trước khi bàn giao ca mới.</span>
                 <button type="button" class="pd-btn pd-btn-sm pd-btn-primary" id="pd-handover-view-open-shift-btn">Xem ca đang giao</button>
               </div>`
             : ''
@@ -1033,7 +1111,7 @@
             <tr>
               <th><input type="checkbox" id="pd-handover-select-all" title="Chọn tất cả đang hiển thị" ${allPreselected ? 'checked' : ''} /></th>
               <th>Số HĐ</th>
-              <th>CTV (người gửi)</th>
+              <th class="pd-nowrap-heading">CTV (người gửi)</th>
               <th>Khách hàng</th>
               <th class="pd-num">SL món</th>
               <th class="pd-num">COD</th>
@@ -1066,23 +1144,16 @@
 
       const rowsHtml =
         rows.length === 0
-          ? `<tr><td colspan="6" style="text-align:center;color:#64748b;padding:20px;">Không có dòng nào đang chờ trả hàng.</td></tr>`
+          ? `<tr><td colspan="5" style="text-align:center;color:#64748b;padding:20px;">Không có dòng nào đang chờ trả hàng.</td></tr>`
           : rows
               .map(
                 ({ record, line, outstanding }) => `
             <tr>
-              <td><input type="checkbox" class="pd-batch-check" data-key="${esc(record.recordKey)}" data-line-id="${esc(line.lineId)}" /></td>
+              <td><input type="checkbox" class="pd-batch-check" data-key="${esc(record.recordKey)}" data-line-id="${esc(line.lineId)}" aria-label="Nhận đủ ${outstanding} sản phẩm ${esc(line.skuCode)} của hóa đơn ${esc(record.refNo)}" /></td>
               <td><b>${esc(record.refNo)}</b> (${esc(record.customerName || 'Khách lẻ')})</td>
               <td>${renderProductTitleHtml(line.itemName, line.skuCode)}</td>
               <td class="pd-num">${line.returnExpectedQty}</td>
               <td class="pd-num"><b>${outstanding}</b></td>
-              <td class="pd-num">
-                <input type="number" min="0" max="${outstanding}" value="0"
-                  class="pd-input pd-input-qty pd-batch-qty"
-                  data-key="${esc(record.recordKey)}"
-                  data-rev="${record.revision}"
-                  data-line-id="${esc(line.lineId)}" />
-              </td>
             </tr>`
               )
               .join('');
@@ -1090,8 +1161,9 @@
       return `
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
           <button class="pd-btn" id="pd-back-list">← Danh sách</button>
-          <b>Nhận hàng nhiều đơn (mặc định 0, không tự điền hết)</b>
+          <b>Xác nhận trả</b>
         </div>
+        <p class="pd-muted">Tích chọn những dòng shop đã nhận đủ hàng hoàn. Mỗi dòng được chọn sẽ ghi nhận toàn bộ số còn thiếu.</p>
         <table class="pd-table" style="margin-bottom:12px;">
           <thead>
             <tr>
@@ -1100,7 +1172,6 @@
               <th>SKU / Sản phẩm</th>
               <th class="pd-num">Cần trả</th>
               <th class="pd-num">Còn thiếu</th>
-              <th class="pd-num">Thực nhận lần này</th>
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
@@ -1379,7 +1450,7 @@
       });
 
       const navBatch = q('#pd-nav-batch');
-      if (navBatch) navBatch.addEventListener('click', () => { currentView = 'batch_receive'; lastBatchOpId = null; render(); });
+      if (navBatch) navBatch.addEventListener('click', () => { if (batchReceiving) return; currentView = 'batch_receive'; lastBatchOpId = null; pendingReturnBatch = null; render(); });
 
       const navBackup = q('#pd-nav-backup');
       if (navBackup) navBackup.addEventListener('click', () => { currentView = 'backup'; render(); });
@@ -1416,6 +1487,66 @@
           selectedRecordKey = btn.getAttribute('data-key');
           currentView = 'detail';
           render();
+        });
+      });
+
+      qAll('.pd-view-invoice-btn').forEach(btn => btn.addEventListener('click', async () => {
+        const key = btn.getAttribute('data-key');
+        const record = cachedRecords.find(item => item.recordKey === key);
+        if (!record || viewingInvoiceKeys.has(key)) return;
+        if (!record.refId || typeof onGetInvoiceDetail !== 'function' || typeof onShowInvoiceDetail !== 'function') {
+          showToast('Chưa kết nối trình xem chi tiết hóa đơn.', 'warn'); return;
+        }
+        viewingInvoiceKeys.add(key);
+        const sequence = ++viewingInvoiceSequence, rootAtClick = modalRoot;
+        btn.disabled = true; btn.textContent = `${record.refNo} …`;
+        try {
+          const result = await onGetInvoiceDetail({ refId: record.refId, tenant: getTenant() });
+          if (sequence !== viewingInvoiceSequence || modalRoot !== rootAtClick || currentView !== 'list') return;
+          if (!result || !result.data) throw new Error('Không tải được sản phẩm trên hóa đơn.');
+          onShowInvoiceDetail({ data: result.data, context: 'giao_sg_invoice_lookup' });
+        } catch (error) {
+          if (sequence === viewingInvoiceSequence && modalRoot === rootAtClick) showToast(error.message || 'Không tải được chi tiết hóa đơn.', 'error');
+        } finally {
+          viewingInvoiceKeys.delete(key); btn.disabled = false; btn.textContent = record.refNo;
+        }
+      }));
+
+      qAll('.pd-record-menu-toggle').forEach(button => {
+        const menu = q('#' + button.getAttribute('data-menu-id'));
+        if (!menu) return;
+        button.addEventListener('click', () => {
+          if (menu.matches(':popover-open')) { menu.hidePopover(); return; }
+          menu.showPopover();
+          const rect = button.getBoundingClientRect();
+          menu.style.left = Math.max(8, Math.min(rect.right - menu.offsetWidth, window.innerWidth - menu.offsetWidth - 8)) + 'px';
+          menu.style.top = Math.max(8, rect.bottom + menu.offsetHeight + 8 > window.innerHeight ? rect.top - menu.offsetHeight - 6 : rect.bottom + 6) + 'px';
+          menu.querySelector('button')?.focus({ preventScroll: true });
+        });
+        menu.addEventListener('toggle', event => button.setAttribute('aria-expanded', String(event.newState === 'open')));
+        menu.addEventListener('click', event => {
+          if (event.target.closest('button') && menu.matches(':popover-open')) menu.hidePopover();
+        });
+      });
+
+      qAll('.pd-quick-accept-btn').forEach(button => {
+        button.addEventListener('click', async () => {
+          const key = button.getAttribute('data-key');
+          const record = cachedRecords.find(item => item.recordKey === key);
+          if (acceptingKeys.has(key) || !canQuickAccept(record)) return;
+          acceptingKeys.add(key); button.disabled = true; button.textContent = 'Đang lưu…';
+          try {
+            await api.markAllAccepted({ recordKey: key, expectedRevision: record.revision,
+              actor: getSafeActor(), operationId: Domain.createId('op_all_acc') });
+            showToast(`Đã ghi nhận khách nhận toàn bộ đơn ${record.refNo}.`, 'success');
+            await refreshData();
+          } catch (error) {
+            showToast(error.message || 'Không thể ghi nhận khách nhận hàng.', 'error');
+            await refreshData().catch(() => {});
+          } finally {
+            acceptingKeys.delete(key);
+            render();
+          }
         });
       });
 
@@ -1514,12 +1645,13 @@
         const esc = Domain.escapeHtml;
         container.innerHTML = `<ul class="pd-history-list">${res.events
           .map(
-            (ev) => `
+            (ev) => { const label = HISTORY_ACTIONS[ev.type] || 'Cập nhật đơn giao'; return `
           <li class="pd-history-item">
-            <b>[${esc(ev.type)}]</b> ${esc(formatDateShort(ev.timestamp))} — <i>${esc(ev.actor && ev.actor.name)}</i> (v${ev.revisionBefore} → v${ev.revisionAfter})
+            <div class="pd-history-action"><b>${esc(label)}</b></div>
+            <div class="pd-history-meta">${esc(formatDateShort(ev.timestamp))} · ${esc(ev.actor && ev.actor.name || 'Không rõ người thao tác')}</div>
             ${ev.reason ? `<div>Lý do: ${esc(ev.reason)}</div>` : ''}
             ${ev.note ? `<div>Ghi chú: ${esc(ev.note)}</div>` : ''}
-          </li>`
+          </li>`; }
           )
           .join('')}</ul>`;
       } catch (err) {
@@ -1533,57 +1665,142 @@
       const r = cachedRecords.find((x) => x.recordKey === selectedRecordKey);
       if (!r) return;
 
-      const saveOutcomeBtn = q('#pd-save-outcome-btn');
-      if (saveOutcomeBtn) {
-        saveOutcomeBtn.addEventListener('click', async () => {
-          try {
-            let updates = r.lines.map((l) => {
-              const accEl = q(`.pd-inp-accepted[data-line-id="${CSS.escape(l.lineId)}"]`);
-              const retEl = q(`.pd-inp-return-exp[data-line-id="${CSS.escape(l.lineId)}"]`);
-              return {
-                lineId: l.lineId,
-                acceptedQty: Number(accEl ? accEl.value : l.acceptedQty),
-                returnExpectedQty: Number(retEl ? retEl.value : l.returnExpectedQty)
-              };
-            });
-            const allZeroNow = updates.every((u) => u.acceptedQty === 0 && u.returnExpectedQty === 0);
-            const allZeroBefore = r.lines.every((l) => l.acceptedQty === 0 && l.returnExpectedQty === 0);
-            if (allZeroNow && allZeroBefore) {
-              updates = r.lines.map((l) => ({
-                lineId: l.lineId,
-                acceptedQty: 0,
-                returnExpectedQty: l.sentQty
-              }));
-            }
-            const excReasonEl = q('#pd-outcome-exception-reason');
-            await api.reportOutcome({
-              recordKey: r.recordKey,
-              expectedRevision: r.revision,
-              updates,
-              reason: excReasonEl ? excReasonEl.value : '',
-              actor: getSafeActor(),
-              operationId: Domain.createId('op_outcome')
-            });
-            showToast('Đã cập nhật kết quả báo hoàn.', 'success');
-            await refreshData();
-            render();
-          } catch (err) {
-            showToast(err.message, 'error');
-          }
+      qAll('.pd-line-image').forEach(image => {
+        image.addEventListener('error', () => {
+          image.hidden = true;
+          if (image.nextElementSibling) image.nextElementSibling.hidden = false;
         });
+        const openPreview = () => {
+          const src = image.currentSrc || image.src || image.getAttribute('src');
+          if (image.hidden || !src || productPreview) return;
+          const dialog = document.createElement('dialog');
+          dialog.className = 'pd-product-preview';
+          dialog.setAttribute('aria-label', 'Ảnh sản phẩm phóng to');
+          dialog.innerHTML = `<div class="pd-product-preview-head"><div><b>${Domain.escapeHtml(image.alt || image.getAttribute('alt') || 'Ảnh sản phẩm')}</b><div class="pd-muted">${Domain.escapeHtml(image.getAttribute('data-sku') || '')}</div></div><button type="button" class="pd-btn pd-preview-close" autofocus>Đóng</button></div>
+            <img class="pd-product-preview-image" src="${Domain.escapeHtml(src)}" alt="${Domain.escapeHtml(image.alt || image.getAttribute('alt') || 'Ảnh sản phẩm')}" referrerpolicy="no-referrer">
+            <p class="pd-preview-error" role="status" hidden>Không tải được ảnh. Đóng và mở lại để thử lại.</p>`;
+          dialog.querySelector('.pd-preview-close').addEventListener('click', () => dialog.close());
+          dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+          dialog.addEventListener('cancel', event => { event.preventDefault(); dialog.close(); });
+          dialog.addEventListener('close', () => { dialog.remove(); if (productPreview === dialog) productPreview = null; });
+          dialog.querySelector('.pd-product-preview-image').addEventListener('error', () => {
+            dialog.querySelector('.pd-product-preview-image').hidden = true;
+            dialog.querySelector('.pd-preview-error').hidden = false;
+          });
+          productPreview = dialog; document.body.appendChild(dialog); dialog.showModal();
+        };
+        image.addEventListener('click', openPreview);
+        image.addEventListener('keydown', event => {
+          if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openPreview(); }
+        });
+      });
+
+      async function saveReturn(lineId, quantity) {
+        if (returningKeys.has(r.recordKey)) return false;
+        returningKeys.add(r.recordKey);
+        qAll('.pd-return-line-btn').forEach(button => { button.disabled = true; });
+        try {
+          const record = cachedRecords.find(item => item.recordKey === r.recordKey);
+          const line = record.lines.find(item => item.lineId === lineId);
+          const update = LineTools.returnUpdate(line, quantity);
+          if (line.returnExpectedQty === update.returnExpectedQty && line.acceptedQty === update.acceptedQty) return true;
+          const reason = q('#pd-outcome-exception-reason')?.value.trim() || '';
+          if (record.shippingConfig?.allowPartialDelivery === false && quantity > 0 && !reason) {
+            throw new Error('Nhập lý do ngoại lệ giao 1 phần ở ô bên dưới trước khi báo hoàn.');
+          }
+          await api.reportOutcome({ recordKey: record.recordKey, expectedRevision: record.revision, updates: [update],
+            reason, note: 'Báo hàng khách trả, chờ shipper mang về; COD chỉnh riêng.', actor: getSafeActor(), operationId: Domain.createId('op_line_return') });
+          showToast('Đã báo hoàn hàng. COD giữ nguyên để bạn tự chỉnh.', 'success');
+          await refreshData(); return true;
+        } finally {
+          returningKeys.delete(r.recordKey); render();
+        }
       }
+      qAll('.pd-return-line-btn').forEach(button => button.addEventListener('click', async () => {
+        const line = r.lines.find(item => item.lineId === button.getAttribute('data-line-id'));
+        if (!line || returningKeys.has(r.recordKey)) return;
+        if (line.sentQty === 1) {
+          try { await saveReturn(line.lineId, 1); } catch (error) { showToast(error.message, 'error'); }
+          return;
+        }
+        const dialog = document.createElement('dialog'); dialog.className = 'pd-return-dialog';
+        dialog.setAttribute('aria-label','Chọn số lượng hàng hoàn');
+        dialog.innerHTML = `<form><h3>Số lượng hoàn</h3><p>${Domain.escapeHtml(line.itemName)} · ${Domain.escapeHtml(line.skuCode)}</p>
+          <label>Tổng số lượng cần hoàn của dòng (đã gửi ${line.sentQty})
+            <input class="pd-input" name="quantity" type="number" min="${line.receivedQty}" max="${line.sentQty}" step="1" value="${line.returnExpectedQty || 1}" required></label>
+          <p class="pd-muted">Các chiếc còn lại trong dòng được ghi nhận khách nhận. Shop xác nhận nhận hàng hoàn sau. COD giữ nguyên.</p>
+          <p class="pd-return-error" role="alert"></p><div class="pd-row-actions"><button type="button" class="pd-btn pd-return-cancel">Hủy</button><button type="submit" class="pd-btn pd-btn-warning">Xác nhận hoàn</button></div></form>`;
+        let saving = false;
+        dialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
+        dialog.addEventListener('close', () => dialog.remove());
+        dialog.querySelector('.pd-return-cancel').addEventListener('click', () => { if (!saving) dialog.close(); });
+        dialog.querySelector('form').addEventListener('submit', async event => {
+          event.preventDefault(); if (saving) return;
+          const value = dialog.querySelector('[name="quantity"]').value;
+          if (!String(value).trim()) return;
+          saving = true; dialog.querySelectorAll('button').forEach(btn => { btn.disabled = true; });
+          try { if (await saveReturn(line.lineId, Number(value))) dialog.close(); }
+          catch (error) { dialog.querySelector('.pd-return-error').textContent = error.message; }
+          finally { saving = false; dialog.querySelectorAll('button').forEach(btn => { btn.disabled = false; }); }
+        });
+        document.body.appendChild(dialog); dialog.showModal();
+      }));
+
+      const codInput = q('#pd-inline-cod-input'), shipInput = q('#pd-inline-ship-input'), saveCod = q('#pd-save-inline-cod');
+      if (codInput) codInput.addEventListener('input', () => {
+        handleCurrencyInput(codInput); codDrafts.set(r.recordKey, codInput.value);
+      });
+      let previousShip = shipInput?.value || '';
+      if (shipInput) shipInput.addEventListener('input', () => {
+        handleCurrencyInput(shipInput);
+        const sc = r.shippingConfig;
+        try {
+          Domain.parseVndAmount(shipInput.value);
+          if (sc && sc.payer !== 'sender_shop' && sc.collectionMode !== 'collect_separately') {
+            const goods = Domain.parseVndAmount(codInput.value) - Domain.parseVndAmount(previousShip);
+            const nextCod = goods + Domain.parseVndAmount(shipInput.value);
+            if (goods >= 0 && Number.isSafeInteger(nextCod)) {
+              codInput.value = Domain.formatVndInput(nextCod); codDrafts.set(r.recordKey, codInput.value);
+            }
+          }
+          previousShip = shipInput.value;
+        } catch (_) { /* Empty/invalid amounts are validated on save. */ }
+        shipDrafts.set(r.recordKey, shipInput.value);
+      });
+      if (saveCod) saveCod.addEventListener('click', async () => {
+        if (saveCod.disabled || returningKeys.has(r.recordKey)) return;
+        returningKeys.add(r.recordKey);
+        saveCod.disabled = true; const feedback = q('#pd-inline-cod-feedback');
+        try {
+          const amount = Domain.parseVndAmount(codInput.value);
+          const shippingFee = Domain.parseVndAmount(shipInput.value);
+          const sc = r.shippingConfig;
+          const includedShip = Domain.computeShippingTotals({ goodsCod: 0, shippingFee,
+            payer: sc.payer, collectionMode: sc.collectionMode }).totalCod;
+          if (amount < includedShip) throw new Error('COD nhỏ hơn phí ship đang cộng vào COD. Kiểm tra lại hai số tiền trước khi lưu.');
+          await api.updateShippingInfo({ recordKey: r.recordKey, expectedRevision: r.revision,
+            shippingConfig: { ...sc, shippingFee, goodsCod: amount - includedShip, goodsCodSource: 'manual', preserveHistoricalFeeMode: true },
+            reason: 'Chỉnh COD và phí ship tại chi tiết giao hàng', actor: getSafeActor(), operationId: Domain.createId('op_detail_cod') });
+          codDrafts.delete(r.recordKey); shipDrafts.delete(r.recordKey); showToast('Đã cập nhật COD và phí ship.', 'success'); await refreshData(); render();
+        } catch (error) { if (feedback) feedback.textContent = error.message; }
+        finally { returningKeys.delete(r.recordKey); saveCod.disabled = false; }
+      });
 
       const markAllBtn = q('#pd-mark-all-accepted-btn');
       if (markAllBtn) {
         markAllBtn.addEventListener('click', async () => {
           try {
-            await api.markAllAccepted({
+            if (r.lines.some(line => line.returnExpectedQty > 0)) {
+              await api.reportOutcome({ recordKey: r.recordKey, expectedRevision: r.revision,
+                updates: r.lines.map(line => LineTools.returnUpdate(line, line.returnExpectedQty)),
+                reason: q('#pd-outcome-exception-reason')?.value || '', actor: getSafeActor(), operationId: Domain.createId('op_accept_remaining') });
+            } else await api.markAllAccepted({
               recordKey: r.recordKey,
               expectedRevision: r.revision,
               actor: getSafeActor(),
               operationId: Domain.createId('op_all_acc')
             });
-            showToast('Đã đánh dấu khách nhận toàn bộ.', 'success');
+            showToast(r.lines.some(line => line.returnExpectedQty > 0) ? 'Đã ghi nhận khách nhận phần còn lại; giữ nguyên hàng hoàn và COD.' : 'Đã đánh dấu khách nhận toàn bộ.', 'success');
             await refreshData();
             render();
           } catch (err) {
@@ -2094,22 +2311,26 @@
       if (!submitBtn) return;
 
       submitBtn.addEventListener('click', async () => {
+        if (batchReceiving) return;
         const byRecord = new Map();
-        qAll('.pd-batch-qty').forEach((inp) => {
-          const val = Number(inp.value || 0);
+        qAll('.pd-batch-check').forEach((checkbox) => {
+          if (!checkbox.checked) return;
+          const key = checkbox.getAttribute('data-key');
+          const lineId = checkbox.getAttribute('data-line-id');
+          const record = cachedRecords.find(item => item.recordKey === key);
+          const line = record?.lines.find(item => item.lineId === lineId);
+          if (!line || !Domain.matchesFilter(record, Domain.FILTER_KEYS.AWAITING_RETURN)) return;
+          const val = Domain.computeLineDerived(line).outstandingReturnQty;
           if (val <= 0) return;
-          const key = inp.getAttribute('data-key');
-          const rev = Number(inp.getAttribute('data-rev'));
-          const lineId = inp.getAttribute('data-line-id');
           if (!byRecord.has(key)) {
-            byRecord.set(key, { recordKey: key, expectedRevision: rev, lineUpdates: [] });
+            byRecord.set(key, { recordKey: key, expectedRevision: record.revision, lineUpdates: [] });
           }
           byRecord.get(key).lineUpdates.push({ lineId, deltaReceivedQty: val });
         });
 
-        const items = Array.from(byRecord.values());
+        const items = pendingReturnBatch || Array.from(byRecord.values());
         if (items.length === 0) {
-          showToast('Vui lòng nhập số lượng thực nhận > 0 cho ít nhất 1 dòng.', 'warn');
+          showToast('Vui lòng tích chọn ít nhất một dòng hàng đã nhận về.', 'warn');
           return;
         }
 
@@ -2117,6 +2338,9 @@
         if (!lastBatchOpId) {
           lastBatchOpId = Domain.createId('batch_rcv');
         }
+        pendingReturnBatch = items;
+        batchReceiving = true; submitBtn.disabled = true;
+        qAll('.pd-batch-check').forEach(checkbox => { checkbox.disabled = true; });
 
         try {
           const res = await api.receiveReturnBatch({
@@ -2128,6 +2352,7 @@
           const resEl = q('#pd-batch-result');
           if (res.allOk) {
             lastBatchOpId = null;
+            pendingReturnBatch = null;
             showToast(`Đã nhận hàng thành công ${res.succeededCount} hóa đơn (${totalQty} món).`, 'success');
             await refreshData();
             render();
@@ -2143,6 +2368,8 @@
           }
         } catch (err) {
           showToast(err.message, 'error');
+        } finally {
+          batchReceiving = false; submitBtn.disabled = false;
         }
       });
     }
@@ -3420,6 +3647,8 @@
   }
 
   return {
+    sortRecordsOldestFirst,
+    canQuickAccept,
     formatAge,
     formatDateShort,
     showToast,

@@ -55,6 +55,7 @@
     return candidates.values().next().value;
   }
   function install(win) {
+    if (win.origin === 'null' || !/^https?:\/\//.test(win.location.origin || '')) return;
     if (win.__CTV_CUSTOMER_CONTEXT_LOADED__) return;
     win.__CTV_CUSTOMER_CONTEXT_LOADED__ = true;
     win.addEventListener('message', (event) => {

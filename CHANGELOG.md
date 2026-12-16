@@ -1,5 +1,200 @@
 # Changelog
 
+## [1.0.38] - 2026-12-16 (Asia/Ho_Chi_Minh)
+### Sửa lỗi
+- Không khởi tạo bridge POS/phiên/khách hàng/kiểm kê trên frame origin rỗng, `null`, không phải HTTP(S), hoặc sandbox có origin thực tế `null` dù URL hiển thị HTTPS. Khắc phục lỗi `Invalid target origin 'null'` và gửi sai origin trên frame nhúng.
+- Bỏ fallback gửi `postMessage` tới `*`; giữ kiểm tra cùng cửa sổ/cùng origin. Rebuild các entry kiểm kê từ source.
+- Tăng version 1.0.37 → 1.0.38.
+
+### Kiểm tra đã chạy
+- `node --test test_opaque_frame.js test_auth_context.js test_selected_customer_context.js test_stocktake.js test_stocktake_loading.js` — 28 kiểm thử qua, gồm sandbox/null-origin và hồi quy phiên đăng nhập/khách hàng/điền phiếu.
+- Builder xác minh entry, cú pháp, tài nguyên/ZIP.
+
+## [1.0.37] - 2026-12-16 (Asia/Ho_Chi_Minh)
+### Thay đổi
+- Màn hình Xác nhận trả bỏ ô/cột nhập số lượng thực nhận. Chỉ tích chọn dòng đã nhận đủ; xác nhận ghi nhận toàn bộ số còn thiếu của dòng đó, không ảnh hưởng dòng chưa chọn.
+- Bổ sung hướng dẫn, chặn bấm gửi lặp và giữ cùng dữ liệu/mã thao tác khi thử lại sau lỗi, tránh nhận cộng đôi.
+- Tăng version 1.0.36 → 1.0.37.
+
+### Kiểm tra đã chạy
+- `node --test test_delivery_returns.js test_partial_delivery.js test_delivery_summary_and_no_restock.js` — chọn đúng dòng, nhận số còn thiếu sau lần nhận trước, chống gửi lặp/thử lại khi mất phản hồi.
+- Builder xác minh entry, cú pháp, tài nguyên/ZIP. Dùng dữ liệu kiểm thử giả lập, không thao tác đơn MISA thật.
+
+## [1.0.36] - 2026-12-16 (Asia/Ho_Chi_Minh)
+### Thay đổi
+- Đổi tên nút “Nhận hàng nhiều đơn” trên thanh đầu Giao SG thành “Xác nhận trả”.
+- Tăng version 1.0.35 → 1.0.36.
+
+### Kiểm tra đã chạy
+- Builder xác minh entry, cú pháp, tài nguyên/ZIP.
+
+## [1.0.35] - 2026-12-16 (Asia/Ho_Chi_Minh)
+### Sửa lỗi
+- Cửa sổ xem sản phẩm/hóa đơn mở từ Giao SG bị che bởi popup Giao SG: CSS nền có `z-index !important` ghi đè mức inline. Đặt lớp hiển thị riêng theo `data-pd-context` cao hơn popup Giao SG, bỏ mức inline không có hiệu lực. Giữ nguyên cách đóng/quay lại và dữ liệu đơn.
+- Tăng version 1.0.34 → 1.0.35.
+
+### Kiểm tra đã chạy
+- `node --test test_invoice_list_detail_customer.js test_delivery_returns.js` — hồi quy mở chi tiết hóa đơn và thao tác giao hàng trên dữ liệu giả lập.
+- Builder xác minh entry, cú pháp, tài nguyên/ZIP.
+
+## [1.0.34] - 2026-12-16 (Asia/Ho_Chi_Minh)
+### Thay đổi
+- Bấm ảnh sản phẩm trong bảng chi tiết Giao SG để mở ảnh lớn, kèm tên và SKU. Ảnh vừa màn hình, giữ tỷ lệ; hỗ trợ Enter/Space trên ảnh, nút Đóng, Esc hoặc bấm nền ngoài để đóng.
+- Ảnh thiếu/lỗi không mở cửa sổ trống; có thông báo nếu ảnh lớn tải lỗi. Chỉ mở một cửa sổ ảnh mỗi lần, không thay đổi dữ liệu đơn.
+- Tăng version 1.0.33 → 1.0.34.
+
+### Kiểm tra đã chạy
+- `node --test test_delivery_returns.js` — hồi quy luồng chi tiết/sản phẩm và giao hàng trên dữ liệu giả lập.
+- Builder xác minh entry, cú pháp, tài nguyên/ZIP.
+
+## [1.0.33] - 2026-12-16 (Asia/Ho_Chi_Minh)
+### Thay đổi
+- Bấm số hóa đơn trong danh sách Giao SG mở trình xem sản phẩm/chi tiết hóa đơn có sẵn của extension, tra đúng RefID và tenant. Áp dụng các tab dùng chung bảng danh sách.
+- Mã hóa đơn có kiểu liên kết, hỗ trợ bàn phím, trạng thái đang tải và chống bấm lặp. Giữ Chi tiết trong menu để vào màn hình quản lý giao hàng.
+- Tăng version 1.0.32 → 1.0.33.
+
+### Kiểm tra đã chạy
+- `node --test test_delivery_returns.js test_invoice_list_detail_customer.js test_delivery_list_controls.js` — kiểm tra đúng trình xem/RefID, chống bấm lặp, lỗi đọc cho phép thử lại và hồi quy danh sách.
+- Builder xác minh entry, cú pháp, tài nguyên/ZIP. Kiểm thử giả lập, không ghi dữ liệu MISA.
+
+## [1.0.32] - 2026-12-16 (Asia/Ho_Chi_Minh)
+### Thay đổi
+- Thiết kế lại thẻ thông tin đơn: số hóa đơn/ngày ở đầu, chia nhóm CTV, người nhận và COD; nhãn phụ nhỏ, giá trị chính nổi bật. Bỏ các dấu phân cách `|` và Revision khỏi thẻ.
+- Ẩn mã đợt/người giao ở chi tiết; rút gọn cảnh báo ca cũ trên danh sách và màn hình bàn giao, bỏ nội dung lặp/mã kỹ thuật. Giữ nút chuyển ca và thao tác sửa/hoàn tác bàn giao.
+- Tăng version 1.0.31 → 1.0.32.
+
+### Kiểm tra đã chạy
+- `node --check partial-delivery/ui.js` và `node --test test_delivery_returns.js test_close_delivery_shift.js test_refresh_from_misa.js test_handover_and_return_notes.js`.
+- Builder xác minh entry, cú pháp, tài nguyên/ZIP. Kiểm thử giả lập, không thao tác đơn MISA thật.
+
+## [1.0.31] - 2026-12-16 (Asia/Ho_Chi_Minh)
+### Thay đổi
+- Lịch sử thao tác bỏ icon, thay bằng dấu chấm và đường dọc nối các mốc; giữ tên thao tác tiếng Việt, thời gian, người thao tác và ghi chú. Bỏ đường phân cách ngang giữa các mốc.
+- Tăng version 1.0.30 → 1.0.31.
+
+### Kiểm tra đã chạy
+- `node --test test_delivery_returns.js` và builder xác minh entry, cú pháp, tài nguyên/ZIP.
+
+## [1.0.30] - 2026-12-16 (Asia/Ho_Chi_Minh)
+### Thay đổi
+- Cột Hoàn hàng chỉ giữ nút thao tác, bỏ phần chữ số đã báo hoàn/shop đã nhận về.
+- Thêm ô Phí ship cạnh COD, có nhãn và mô tả công dụng. Lưu chung COD & ship; khi ship đang cộng vào COD, thay phí sẽ cập nhật COD tương ứng và giữ nguyên tiền hàng. Giữ cách thu ship riêng/shop trả của đơn cũ. Báo hoàn vẫn không tự đổi COD.
+- Ô lý do có tiêu đề Lý do khách trả hàng và hướng dẫn rõ thời điểm cần nhập.
+- Lịch sử dùng biểu tượng và tên thao tác tiếng Việt, bỏ mã sự kiện và số phiên bản khỏi giao diện; dữ liệu audit/revision vẫn giữ nguyên.
+- Tăng version 1.0.29 → 1.0.30.
+
+### Kiểm tra đã chạy
+- `node --test test_delivery_returns.js test_complete_shipping_info_editor.js test_delivery_list_controls.js test_extension_version.js` — kiểm tra báo hoàn, sửa COD/ship, giữ dữ liệu nháp, ship riêng/shop trả, lịch sử dễ đọc và hồi quy thông tin giao hàng.
+- Builder xác minh entry, cú pháp, tài nguyên và ZIP. Dữ liệu kiểm thử giả lập, không thao tác đơn MISA thật.
+
+## [1.0.29] - 2026-12-16 (Asia/Ho_Chi_Minh)
+### Thay đổi
+- Bảng chi tiết đối soát Giao SG thêm ảnh từ trang tra cứu theo đúng SKU và cột giá trị dòng hàng trên hóa đơn; không lấy giá bán hiện tại thay cho giá hóa đơn.
+- Thay các cột kết quả cũ bằng Hoàn hàng: gửi 1 chiếc thì báo hoàn ngay, gửi nhiều chiếc thì chọn tổng số cần hoàn trong popup. Chỉ báo cần mang hàng về; shop vẫn xác nhận nhận hàng sau.
+- Chỉnh và lưu COD ngay dưới bảng, giữ phí ship/quy tắc thu phí. Báo hoàn không tự giảm COD. Giữ kiểm tra revision, lịch sử thao tác và lý do ngoại lệ giao một phần.
+- Nút nhận phần còn lại giữ số đã báo hoàn; nút nhận nhanh ở danh sách không ghi đè đơn đã báo hoàn.
+- Tăng version 1.0.28 → 1.0.29.
+
+### Kiểm tra đã chạy
+- `node --test test_delivery_returns.js test_delivery_list_controls.js test_optional_recipient_and_7col.js test_complete_shipping_info_editor.js test_partial_delivery.js test_refresh_from_misa.js`.
+- `node --test test_delivery_summary_and_no_restock.js test_handover_and_return_notes.js test_cancel_invoice.js test_cancel_terminal.js test_refresh_products_after_exchange.js test_extension_version.js`.
+- Kiểm thử dùng dữ liệu giả lập/bộ nhớ, không thao tác Lưu/Xử lý trên MISA. Builder xác minh entry, cú pháp, tài nguyên và ZIP.
+
+## [1.0.28] - 2026-12-16 (Asia/Ho_Chi_Minh)
+### Thay đổi
+- Tách phần tổng cuối bảng Giao SG thành **Tổng hàng**, **Tổng ship** và **Tổng cộng**; hai dòng thành phần nhỏ hơn, tổng cộng in đậm. Giữ số liệu/quy tắc COD, ghi chú ship riêng và giá hóa đơn cũ.
+- Tăng version 1.0.27 → 1.0.28.
+
+### Kiểm tra đã chạy
+- Kiểm tra cú pháp UI và builder xác minh entry, cú pháp, tài nguyên và ZIP.
+
+## [1.0.27] - 2026-12-16 (Asia/Ho_Chi_Minh)
+### Thay đổi
+- Bỏ dòng **Ca giao đang mở: [mã ca]** và các badge đi kèm khỏi thẻ ca trên tab Đang giao. Giữ thống kê, liên kết đơn cần cập nhật và thao tác hoàn thành ca.
+- Tăng version 1.0.26 → 1.0.27.
+
+### Kiểm tra đã chạy
+- `node --check partial-delivery/ui.js`, suite đóng ca và builder kiểm tra cú pháp/tài nguyên/ZIP.
+
+## [1.0.26] - 2026-12-16 (Asia/Ho_Chi_Minh)
+### Thay đổi
+- Giữ tiêu đề **CTV (người gửi)** trên một dòng ở các bảng Giao SG.
+- Giữ nút **Đã nhận** và **⋯** cùng hàng trong cột thao tác, không co/đẩy nút xuống dòng.
+- Tăng version 1.0.25 → 1.0.26.
+
+### Kiểm tra đã chạy
+- `node --check partial-delivery/ui.js`, suite điều khiển danh sách Giao SG và builder kiểm tra cú pháp/tài nguyên/ZIP.
+
+## [1.0.25] - 2026-12-16 (Asia/Ho_Chi_Minh)
+### Thay đổi
+- Bỏ badge **Thiếu thông tin người nhận** khỏi cột trạng thái Giao SG theo yêu cầu.
+- Tăng version 1.0.24 → 1.0.25.
+
+### Kiểm tra đã chạy
+- `node --check partial-delivery/ui.js` và kiểm tra vị trí sinh badge; builder bản cài xác minh cú pháp, tài nguyên và ZIP.
+
+## [1.0.24] - 2026-12-16 (Asia/Ho_Chi_Minh)
+### Thay đổi
+- Sửa nút Giao SG bị xuống dòng và cắt tại ô tìm kiếm: gắn nút cạnh toàn bộ khối HĐ lưu tạm trên `.misa-toolbar-left`, thay vì bên trong wrapper con có chiều rộng 120px.
+- Giữ thanh công cụ một hàng và cho vùng tab hóa đơn co lại khi thiếu chỗ. Tăng version 1.0.23 → 1.0.24.
+
+### Kiểm tra đã chạy
+- Đọc cấu trúc/kích thước DOM POS thật để xác định wrapper gây lỗi; kiểm tra trình duyệt với fixture thanh rộng 518px: hai nút cùng trục ngang, Giao SG nằm trong header và không đè ô tìm kiếm.
+- `node --test test_delivery_list_controls.js`: 6 ca pass, thêm hồi quy gắn nút ngoài wrapper cố định; builder bản cài kiểm tra cú pháp/tài nguyên/ZIP.
+
+## [1.0.23] - 2026-12-16 (Asia/Ho_Chi_Minh)
+### Thay đổi
+- Chuyển lối mở quản lý Giao SG từ menu 9 chấm lên thanh đầu POS, cạnh **HĐ lưu tạm**, giữ badge số đơn; tránh tạo trùng khi POS render lại.
+- Sắp danh sách đơn theo thời điểm thêm vào Giao SG từ cũ đến mới để đơn mới luôn ở cuối; không đổi vị trí theo lần sửa thông tin gần nhất.
+- Gom Chi tiết và Sửa/Bổ sung giao SG vào menu **⋯**; thêm nút **Đã nhận** ngay tại dòng cho đơn đang giao đủ điều kiện, dùng lại API markAllAccepted với revision, operationId và audit. Chặn nhấp lặp trong lúc lưu, không hiện cho đơn chờ bàn giao/hoàn tất/hủy hoặc đã nhận hàng về/nhập kho.
+- Tăng version 1.0.22 → 1.0.23; không sửa dữ liệu đơn cũ hay tự gọi API ghi MISA.
+
+### Kiểm tra đã chạy
+- `node --test test_delivery_list_controls.js`: 5 ca pass, gồm thứ tự ổn định, header không trùng, điều kiện nút nhanh, một lần nhấp tạo một sự kiện nhận toàn bộ và xử lý lỗi/retry.
+- Các suite Giao SG, quản lý phiên bản, đóng ca, hủy terminal và Giao 1 phần pass. Builder bản cài kiểm tra cú pháp, tài nguyên và ZIP.
+- Đã xác nhận nút **HĐ lưu tạm** trên POS hiện tại để gắn nút mới; chưa cập nhật extension đang chạy hoặc ghi nhận đã nhận trên đơn thật.
+
+## [1.0.22] - 2026-12-16 (Asia/Ho_Chi_Minh)
+### Thay đổi
+- Thêm Chọn tất cả / Bỏ chọn tất cả và số báo cáo đang chọn khi chuyển kiểm kê; chỉ chọn báo cáo đủ điều kiện, không tự chuyển dữ liệu khi bấm Chọn tất cả.
+- Yêu cầu nhóm báo cáo đang xử lý từ API, tiếp tục loại báo cáo đối soát xong; giữ kiểm tra revision, trùng SKU, chi nhánh và job đang chạy trước khi chuyển.
+- Tăng version 1.0.21 → 1.0.22; cập nhật các entry đóng gói.
+
+### Kiểm tra đã chạy
+- `node --test test_stocktake.js test_stocktake_loading.js`: 21 ca pass, gồm chọn/bỏ chọn tất cả, bỏ chọn từng báo cáo, trạng thái nút chuyển và loại báo cáo hoàn tất.
+- Kiểm tra entry khớp source và builder bản cài kiểm tra cú pháp, tài nguyên, ZIP.
+
+## [1.0.21] - 2026-12-16 (Asia/Ho_Chi_Minh)
+### Thay đổi
+- Bỏ phần chọn file JSON/TSV, hướng dẫn dán Excel, ô dán SKU/số lượng và nút Kiểm tra dữ liệu khỏi bảng kiểm kê theo yêu cầu. Giữ luồng nhận báo cáo đã chuyển và xem trước trước khi điền.
+- Tăng version 1.0.20 → 1.0.21; cập nhật entry đóng gói và hướng dẫn.
+
+### Kiểm tra đã chạy
+- `node --test test_stocktake.js test_stocktake_loading.js`: 20 ca pass; kiểm tra phần nhập thủ công đã biến mất và nhận báo cáo vẫn hoạt động.
+- Builder bản cài kiểm tra entry khớp source, cú pháp, tài nguyên và ZIP.
+
+## [1.0.20] - 2026-12-16 (Asia/Ho_Chi_Minh)
+### Thay đổi
+- Bỏ nút kiểm kê nổi trên website/MISA; chuyển lối mở vào popup extension: **Kiểm kê kho MISA → Mở bảng kiểm kê**. Chỉ tạo bảng trên trang khi người dùng mở từ extension, có thông báo khi tab chưa được tải lại hoặc không hỗ trợ.
+- Sửa lỗi thiếu `validateBundle`: đóng gói core riêng cùng từng entry MAIN/content/worker, dùng tham chiếu nội bộ thay vì phụ thuộc biến global của các script/ngữ cảnh khác.
+- Thêm kiểm tra entry khớp source trước khi đóng gói. Tăng version 1.0.19 → 1.0.20.
+
+### Kiểm tra đã chạy
+- `node --test test_stocktake.js test_stocktake_loading.js`: 20 ca pass, gồm nhận dữ liệu và parse SKU/số lượng qua entry thực, core độc lập từng world, global CommonJS ngoại lai, mở từ popup, không tự tạo nút nổi và xử lý tab cũ.
+- `node test_extension_version.js`, `node test_auth_context.js`, kiểm tra cú pháp và builder bản cài pass. Chưa tự lưu/xử lý phiếu MISA thật.
+
+## [1.0.19] - 2026-12-16 (Asia/Ho_Chi_Minh)
+### Thay đổi
+- Thêm chuyển các báo cáo tồn theo từng size đã duyệt từ trang quản trị tra cứu vào bộ nhớ phiên extension; kiểm tra revision, chi nhánh, loại báo cáo và trùng SKU.
+- Thêm bảng xem trước và tự điền phiếu kiểm kê MISA qua cell editor ExtJS: chọn đúng SKU trong danh sách, chờ API đơn vị và tồn kho, điền số lượng thực đếm từng size và kiểm tra lại. Không tự Lưu / Xử lý hoặc tự hoàn tất đối soát.
+- Hỗ trợ dán hai cột Excel hoặc file JSON/TSV; có Dừng, cập nhật dòng có sẵn theo lựa chọn, báo lỗi và giữ các dòng đã điền để kiểm tra.
+- Tăng version 1.0.18 → 1.0.19; không thay dữ liệu Giao SG hoặc bảng giá CTV.
+
+### Kiểm tra đã chạy
+- `node --test test_stocktake.js`: 12 ca pass, gồm SKU chính xác, số 0, lỗi đơn vị, chi nhánh, quyền truy cập dữ liệu chuyển, dừng và không tự lưu.
+- `node test_extension_version.js`, `node test_auth_context.js` và kiểm tra cú pháp các file mới/service worker pass.
+- Đã đọc ánh xạ cột/editor/picker trên MISA shop; chưa chạy tự điền trọn lượt hoặc lưu/xử lý phiếu thật. Hướng dẫn tại `docs/stocktake-autofill.md`.
+
 ## [1.0.18] - 2026-12-15 (Asia/Ho_Chi_Minh)
 ### Thay đổi
 - Dọn biến không dùng ở phần sidebar, giữ nguyên nghiệp vụ và bao gồm toàn bộ sửa lỗi đến 1.0.17.

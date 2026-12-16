@@ -729,6 +729,7 @@
       if (!refDetailId) missingDetailId = true;
       const lineId = refDetailId || `row-${idx}`;
       const qty = Number(item.Quantity !== undefined ? item.Quantity : item.sentQty);
+      const rawLineTotal = item.TotalAmount ?? item.totalAmount;
       assertNonNegativeInteger(qty, `Số lượng dòng ${idx + 1} (${item.SKUCode || lineId})`);
       if (qty === 0) {
         throw new Error(`Dòng ${idx + 1} (${item.SKUCode || lineId}) có số lượng bằng 0.`);
@@ -743,7 +744,9 @@
         itemName: String(item.InventoryItemName || item.itemName || '').trim(),
         unitName: String(item.UnitName || item.unitName || '').trim(),
         unitPrice: Number(item.UnitPrice || item.unitPrice || 0) || 0,
-        totalAmount: Number(item.TotalAmount || item.totalAmount || 0) || 0,
+        totalAmount: Number(rawLineTotal ?? 0) || 0,
+        invoiceValueKnown: rawLineTotal !== null && rawLineTotal !== undefined && typeof rawLineTotal !== 'boolean' &&
+          String(rawLineTotal).trim() !== '' && Number.isFinite(Number(rawLineTotal)) && Number(rawLineTotal) >= 0,
         sentQty: qty,
         acceptedQty: 0,
         returnExpectedQty: 0,

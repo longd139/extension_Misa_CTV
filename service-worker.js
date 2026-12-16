@@ -1,6 +1,8 @@
 // service-worker.js - Background service worker for CTV Price Extension
 
 importScripts('partial-delivery/domain.js', 'partial-delivery/store.js');
+importScripts('content/stocktake-worker.entry.js');
+importScripts('partial-delivery/line-tools.js');
 
 const pdRepo = self.PartialDeliveryStore.createRepository(
   self.PartialDeliveryStore.createIndexedDBEngine()
@@ -24,6 +26,11 @@ chrome.runtime.onInstalled.addListener(async (details) => {
 
 // Listen for messages from content scripts or popup
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.action === 'CTV_STOCKTAKE_TRANSFER_SET' || message?.action === 'CTV_STOCKTAKE_TRANSFER_GET') {
+    self.CTVStocktakeTransfer.handle(message, sender, chrome)
+      .then(sendResponse).catch(error => sendResponse({ success: false, error: error.message }));
+    return true;
+  }
   if (message.action === 'PING') {
     sendResponse({ status: 'PONG' });
     return true;
@@ -73,6 +80,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         switch (message.action) {
           case 'PD_LIST_RECORDS':
             data = await pdRepo.listRecords(p.tenant);
+            break;
+          case 'PD_GET_PRODUCT_IMAGES':
+            data = await self.PartialDeliveryLineTools.fetchImages(p.skus);
             break;
           case 'PD_GET_RECORD':
             data = await pdRepo.getRecordWithEvents(p.recordKey);

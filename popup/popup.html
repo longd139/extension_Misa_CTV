@@ -26,6 +26,13 @@
       </div>
     </header>
 
+    <section class="excel-actions-card stocktake-popup-card">
+      <div class="card-title-row"><h3>Kiểm kê kho MISA</h3></div>
+      <p class="card-desc">Chuyển báo cáo đã duyệt hoặc điền SKU và số lượng vào phiếu đang mở.</p>
+      <button id="btn-open-stocktake" type="button" class="btn btn-primary">Mở bảng kiểm kê</button>
+      <p id="stocktake-popup-feedback" class="stocktake-popup-feedback" role="alert" hidden></p>
+    </section>
+
     <!-- Excel Actions Bar -->
     <section class="excel-actions-card">
       <div class="card-title-row">
@@ -107,6 +114,7 @@
     </div>
   </div>
 
+  <script src="stocktake-popup.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>
