@@ -1,0 +1,1214 @@
+/* content.css - Styles for CTV Price Display & Anti-Duplicate Order Checker */
+
+:root {
+  --ctv-primary: #4f46e5;
+  --ctv-primary-hover: #4338ca;
+  --ctv-success: #10b981;
+  --ctv-warning: #f59e0b;
+  --ctv-danger: #ef4444;
+  --ctv-bg-tag: rgba(79, 70, 229, 0.12);
+  --ctv-border: rgba(79, 70, 229, 0.35);
+  --ctv-text: #3730a3;
+}
+
+/* CTV Badge container placed cleanly below unit price */
+.ctv-price-container {
+  display: block !important;
+  margin-top: 3px !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+  user-select: none !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  clear: both !important;
+  text-align: right !important;
+}
+
+.ctv-price-badge {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  padding: 2px 7px !important;
+  border-radius: 5px !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease-in-out !important;
+  line-height: 1.3 !important;
+  text-decoration: none !important;
+  box-sizing: border-box !important;
+  background-color: var(--ctv-bg-tag) !important;
+  border: 1px solid var(--ctv-border) !important;
+  color: var(--ctv-text) !important;
+  white-space: nowrap !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05) !important;
+}
+
+.ctv-price-badge:hover {
+  background-color: rgba(79, 70, 229, 0.22) !important;
+  border-color: var(--ctv-primary) !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 2px 5px rgba(79, 70, 229, 0.2) !important;
+}
+
+/* State when price is 0 */
+.ctv-price-badge.ctv-zero {
+  background-color: #fef3c7 !important;
+  border: 1.5px dashed #d97706 !important;
+  color: #b45309 !important;
+}
+
+.ctv-price-badge.ctv-zero:hover {
+  background-color: #fde68a !important;
+  border-color: #b45309 !important;
+}
+
+/* Inline Input when editing */
+.ctv-inline-editor-wrap {
+  display: inline-flex !important;
+  align-items: center !important;
+  margin-top: 2px !important;
+}
+
+.ctv-inline-input {
+  width: 90px !important;
+  padding: 3px 6px !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  color: #1e1b4b !important;
+  background-color: #ffffff !important;
+  border: 2px solid var(--ctv-primary) !important;
+  border-radius: 4px !important;
+  outline: none !important;
+  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.25) !important;
+  box-sizing: border-box !important;
+  text-align: right !important;
+}
+
+.ctv-inline-input:focus {
+  border-color: #4338ca !important;
+}
+
+/* Save Flash Animation */
+@keyframes ctv-flash-success {
+  0% { background-color: rgba(16, 185, 129, 0.6) !important; border-color: #10b981 !important; }
+  100% { background-color: var(--ctv-bg-tag) !important; border-color: var(--ctv-border) !important; }
+}
+
+.ctv-price-badge.ctv-just-saved {
+  animation: ctv-flash-success 1.2s ease-out !important;
+}
+
+/* ==========================================================================
+   ANTI-DUPLICATE ORDER CHECKER (UI ON POS)
+   ========================================================================== */
+
+/* Compact shared sidebar row, leaving the POS payment controls unchanged. */
+#ctv-pos-actions-row {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin-bottom: 8px;
+  padding: 0 4px;
+}
+#ctv-pos-actions-row > #pd-sidebar-shipping-summary {
+  order: -1;
+  flex: 0 0 100%;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+#pd-sidebar-shipping-summary > span:first-child {
+  min-width: 0;
+  line-height: 1.5;
+}
+#pd-sidebar-shipping-summary .pd-sg-summary-controls {
+  display: flex;
+  flex-shrink: 0;
+  gap: 6px;
+}
+#ctv-pos-actions-row > #ctv-above-pay-wrapper {
+  display: flex;
+  flex: 1.6 1 0;
+  min-width: 0;
+}
+#ctv-pos-actions-row > #pd-toggle-wrapper {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  padding: 0;
+  margin: 0;
+}
+#ctv-pos-actions-row #ctv-btn-above-pay,
+#ctv-pos-actions-row #pd-pos-giao-sg-btn {
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 42px;
+  box-sizing: border-box;
+  justify-content: center !important;
+  padding: 6px 8px !important;
+  font-size: 12px !important;
+  line-height: 1.25 !important;
+  letter-spacing: 0 !important;
+  white-space: normal !important;
+}
+
+/* Floating / Toolbar Check Button */
+.ctv-check-dup-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 6px 14px !important;
+  background: linear-gradient(135deg, #4f46e5 0%, #3b82f6 100%) !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 6px !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+  box-shadow: 0 2px 6px rgba(79, 70, 229, 0.35) !important;
+  user-select: none !important;
+  white-space: nowrap !important;
+  vertical-align: middle !important;
+}
+
+.ctv-check-dup-btn:hover {
+  background: linear-gradient(135deg, #4338ca 0%, #2563eb 100%) !important;
+  transform: translateY(-1.5px) !important;
+  box-shadow: 0 4px 12px rgba(79, 70, 229, 0.45) !important;
+}
+
+.ctv-check-dup-btn:active {
+  transform: translateY(0) !important;
+}
+
+.ctv-check-dup-btn.ctv-btn-large {
+  width: 100% !important;
+  justify-content: center !important;
+  padding: 10px 18px !important;
+  font-size: 13.5px !important;
+  letter-spacing: 0.3px !important;
+  border-radius: 8px !important;
+}
+
+.ctv-check-dup-btn.loading {
+  opacity: 0.8 !important;
+  cursor: wait !important;
+  pointer-events: none !important;
+}
+
+/* Floating Quick Action Widget (Bottom Left or Top Action Bar) */
+.ctv-floating-action-bar {
+  position: fixed !important;
+  bottom: 24px !important;
+  left: 24px !important;
+  z-index: 999999 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  background: rgba(255, 255, 255, 0.95) !important;
+  backdrop-filter: blur(10px) !important;
+  padding: 8px 12px !important;
+  border-radius: 10px !important;
+  border: 1.5px solid #e0e7ff !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15) !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+}
+
+.ctv-cache-info {
+  font-size: 11.5px !important;
+  color: #475569 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+}
+
+.ctv-cache-dot {
+  width: 8px !important;
+  height: 8px !important;
+  border-radius: 50% !important;
+  background-color: #10b981 !important;
+  display: inline-block !important;
+}
+
+/* Toast Notifications on POS */
+.ctv-pos-toast {
+  position: fixed !important;
+  top: 20px !important;
+  right: 20px !important;
+  z-index: 1000000 !important;
+  padding: 12px 20px !important;
+  border-radius: 8px !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+  font-size: 13.5px !important;
+  font-weight: 600 !important;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2) !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  animation: ctv-slide-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  max-width: 450px !important;
+  line-height: 1.4 !important;
+}
+
+.ctv-pos-toast.toast-success {
+  background: linear-gradient(135deg, #059669 0%, #10b981 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  color: #ffffff !important;
+  box-shadow: 0 10px 25px rgba(5, 150, 105, 0.4) !important;
+}
+
+.ctv-pos-toast.toast-success span,
+.ctv-pos-toast.toast-success div {
+  color: #ffffff !important;
+}
+
+.ctv-pos-toast.toast-warning {
+  background: linear-gradient(135deg, #d97706 0%, #f59e0b 100%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  color: #ffffff !important;
+  box-shadow: 0 10px 25px rgba(217, 119, 6, 0.4) !important;
+}
+
+.ctv-pos-toast.toast-warning span,
+.ctv-pos-toast.toast-warning div {
+  color: #ffffff !important;
+}
+
+@keyframes ctv-slide-in {
+  from { transform: translateX(100%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+/* Full Screen Modal Overlay for Duplicate Warning */
+.ctv-modal-overlay {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  background: rgba(15, 23, 42, 0.75) !important;
+  backdrop-filter: blur(4px) !important;
+  z-index: 1000001 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 20px !important;
+  animation: ctv-fade-in 0.2s ease-out !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+}
+
+@keyframes ctv-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.ctv-warning-dialog {
+  background: #ffffff !important;
+  border-radius: 12px !important;
+  width: 100% !important;
+  max-width: 620px !important;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3) !important;
+  overflow: hidden !important;
+  border-top: 6px solid #ef4444 !important;
+  animation: ctv-pop-up 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275) !important;
+}
+
+@keyframes ctv-pop-up {
+  from { transform: scale(0.92); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.ctv-dialog-header {
+  padding: 16px 22px !important;
+  background-color: #fef2f2 !important;
+  border-bottom: 1px solid #fee2e2 !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 14px !important;
+}
+
+.ctv-dialog-header .icon-alert {
+  font-size: 28px !important;
+  line-height: 1 !important;
+  flex-shrink: 0 !important;
+}
+
+.ctv-dialog-header h3 {
+  margin: 0 0 4px 0 !important;
+  font-size: 16px !important;
+  font-weight: 800 !important;
+  color: #991b1b !important;
+  letter-spacing: -0.2px !important;
+  white-space: nowrap !important;
+}
+
+.ctv-dialog-body {
+  padding: 20px !important;
+}
+
+.ctv-dup-info-card {
+  background-color: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 8px !important;
+  padding: 14px !important;
+  margin-bottom: 14px !important;
+}
+
+.ctv-info-row {
+  display: flex !important;
+  margin-bottom: 8px !important;
+  font-size: 13px !important;
+  line-height: 1.4 !important;
+}
+
+.ctv-info-row:last-child {
+  margin-bottom: 0 !important;
+}
+
+.ctv-info-label {
+  width: 125px !important;
+  font-weight: 600 !important;
+  color: #64748b !important;
+  flex-shrink: 0 !important;
+}
+
+.ctv-info-value {
+  font-weight: 700 !important;
+  color: #0f172a !important;
+  flex: 1 !important;
+}
+
+.ctv-dup-items-list {
+  max-height: 150px !important;
+  overflow-y: auto !important;
+  background-color: #fff1f2 !important;
+  border: 1px solid #fecdd3 !important;
+  border-radius: 6px !important;
+  padding: 10px 14px !important;
+  font-size: 12.5px !important;
+}
+
+.ctv-dup-item-entry {
+  padding: 4px 0 !important;
+  color: #9f1239 !important;
+  font-weight: 600 !important;
+  border-bottom: 1px dashed #fda4af !important;
+}
+
+.ctv-dup-item-entry:last-child {
+  border-bottom: none !important;
+}
+
+.ctv-dialog-actions {
+  padding: 14px 20px !important;
+  background-color: #f8fafc !important;
+  border-top: 1px solid #e2e8f0 !important;
+  display: flex !important;
+  justify-content: flex-end !important;
+  gap: 10px !important;
+}
+
+.ctv-btn-dismiss {
+  padding: 8px 20px !important;
+  background-color: #ef4444 !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 6px !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+}
+
+.ctv-btn-dismiss:hover {
+  background-color: #dc2626 !important;
+}
+
+/* ==========================================================================
+   INVOICE DETAIL MODAL & CLICKABLE TABLE LINKS (Thu nợ KH / Revenue-Expenditure)
+   ========================================================================== */
+
+.ctv-invoice-clickable {
+  color: #1976d2 !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  text-decoration: underline !important;
+  text-decoration-style: dashed !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  padding: 2px 6px !important;
+  border-radius: 4px !important;
+  transition: all 0.15s ease !important;
+  background-color: rgba(25, 118, 210, 0.05) !important;
+  user-select: none !important;
+}
+
+.ctv-invoice-clickable:hover {
+  color: #0d47a1 !important;
+  background-color: rgba(25, 118, 210, 0.15) !important;
+  text-decoration-style: solid !important;
+  transform: translateY(-1px) !important;
+}
+
+.ctv-invoice-clickable .ctv-invoice-icon {
+  font-size: 11px !important;
+  opacity: 0.85 !important;
+}
+
+.ctv-invoice-modal-overlay {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  background-color: rgba(15, 23, 42, 0.65) !important;
+  z-index: 9999999 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  backdrop-filter: blur(2px) !important;
+  animation: ctv-fade-in 0.2s ease !important;
+}
+
+.ctv-invoice-card {
+  background: #ffffff !important;
+  border-radius: 10px !important;
+  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.25), 0 8px 10px -6px rgba(0, 0, 0, 0.2) !important;
+  width: 760px !important;
+  max-width: 95vw !important;
+  max-height: 90vh !important;
+  display: flex !important;
+  flex-direction: column !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+  animation: ctv-scale-up 0.2s ease !important;
+  overflow: hidden !important;
+}
+
+.ctv-invoice-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 12px 16px 8px 16px !important;
+}
+
+.ctv-invoice-close-x {
+  background: transparent !important;
+  border: none !important;
+  font-size: 18px !important;
+  font-weight: 700 !important;
+  color: #64748b !important;
+  cursor: pointer !important;
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 50% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  transition: all 0.15s ease !important;
+}
+
+.ctv-invoice-close-x:hover {
+  background-color: #f1f5f9 !important;
+  color: #0f172a !important;
+}
+
+.ctv-invoice-body {
+  padding: 0 20px 16px 20px !important;
+  overflow-y: auto !important;
+  flex: 1 !important;
+}
+
+.ctv-invoice-title {
+  font-size: 20px !important;
+  font-weight: 700 !important;
+  text-align: center !important;
+  color: #1e293b !important;
+  margin-bottom: 2px !important;
+}
+
+.ctv-invoice-subtitle {
+  font-size: 13.5px !important;
+  text-align: center !important;
+  color: #64748b !important;
+  margin-bottom: 14px !important;
+}
+
+.ctv-invoice-info-box {
+  background-color: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 8px !important;
+  padding: 12px 16px !important;
+  margin-bottom: 14px !important;
+}
+
+.ctv-invoice-info-row {
+  display: flex !important;
+  align-items: center !important;
+  margin-bottom: 6px !important;
+  font-size: 13px !important;
+  line-height: 1.4 !important;
+}
+
+.ctv-invoice-info-row:last-child {
+  margin-bottom: 0 !important;
+}
+
+.ctv-invoice-label {
+  width: 105px !important;
+  font-weight: 600 !important;
+  color: #64748b !important;
+  flex-shrink: 0 !important;
+}
+
+.ctv-invoice-value {
+  font-weight: 600 !important;
+  color: #1e293b !important;
+  flex: 1 !important;
+}
+
+.ctv-badge-chip {
+  display: inline-block !important;
+  padding: 2px 8px !important;
+  border-radius: 12px !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  margin-left: 10px !important;
+}
+
+.ctv-badge-chip-orange {
+  background-color: #ffedd5 !important;
+  color: #c2410c !important;
+  border: 1px solid #fdba74 !important;
+}
+
+.ctv-badge-chip-green {
+  background-color: #d1fae5 !important;
+  color: #047857 !important;
+  border: 1px solid #6ee7b7 !important;
+}
+
+.ctv-invoice-table-wrap {
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 8px !important;
+  overflow: hidden !important;
+  margin-bottom: 14px !important;
+}
+
+.ctv-invoice-table-scroll {
+  max-height: 240px !important;
+  overflow-y: auto !important;
+}
+
+.ctv-invoice-table {
+  width: 100% !important;
+  border-collapse: collapse !important;
+  font-size: 12.5px !important;
+}
+
+.ctv-invoice-table th {
+  background-color: #f1f5f9 !important;
+  color: #475569 !important;
+  font-weight: 700 !important;
+  padding: 8px 10px !important;
+  border-bottom: 1px solid #cbd5e1 !important;
+  text-align: left !important;
+  position: sticky !important;
+  top: 0 !important;
+  z-index: 1 !important;
+}
+
+.ctv-invoice-table td {
+  padding: 8px 10px !important;
+  border-bottom: 1px solid #f1f5f9 !important;
+  color: #1e293b !important;
+}
+
+.ctv-invoice-table tr:hover td {
+  background-color: #f8fafc !important;
+}
+
+.ctv-invoice-summary-box {
+  display: flex !important;
+  justify-content: space-between !important;
+  background-color: #f8fafc !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 8px !important;
+  padding: 12px 16px !important;
+  margin-top: 10px !important;
+  font-size: 13px !important;
+}
+
+.ctv-summary-col {
+  width: 48% !important;
+}
+
+.ctv-summary-row {
+  display: flex !important;
+  justify-content: space-between !important;
+  margin-bottom: 5px !important;
+}
+
+.ctv-summary-row:last-child {
+  margin-bottom: 0 !important;
+}
+
+.ctv-invoice-footer-actions {
+  display: flex !important;
+  justify-content: flex-end !important;
+  gap: 10px !important;
+  padding: 12px 20px !important;
+  background-color: #f8fafc !important;
+  border-top: 1px solid #e2e8f0 !important;
+}
+
+.ctv-btn-print {
+  padding: 7px 16px !important;
+  background-color: #ffffff !important;
+  color: #334155 !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 6px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+}
+
+.ctv-btn-print:hover {
+  background-color: #f1f5f9 !important;
+  border-color: #94a3b8 !important;
+}
+
+.ctv-btn-primary-close {
+  padding: 7px 20px !important;
+  background-color: #4f46e5 !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 6px !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+}
+
+.ctv-btn-primary-close:hover {
+  background-color: #4338ca !important;
+}
+
+/* ==========================================================================
+   EXPORT CTV DEBT REPORT (9-DOTS MENU & KANBAN MODAL)
+   ========================================================================== */
+
+/* 9-Dots Menu Scrollability on smaller viewports */
+#menuScroll {
+  max-height: calc(100vh - 80px) !important;
+  max-height: calc(100dvh - 80px) !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  overscroll-behavior: contain !important;
+  padding-bottom: 12px !important;
+  scrollbar-width: thin !important;
+}
+
+#menuScroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+#menuScroll::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.35);
+  border-radius: 999px;
+}
+
+/* 9-Dots Menu Item */
+.ctv-menu-export-item {
+  cursor: pointer !important;
+  user-select: none !important;
+  transition: transform 0.15s ease, background-color 0.15s ease !important;
+}
+
+.ctv-menu-export-item .menu-item {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 10px 4px !important;
+  border-radius: 8px !important;
+  transition: all 0.2s ease !important;
+}
+
+.ctv-menu-export-item:hover .menu-item {
+  background-color: #f3f0ff !important;
+  transform: translateY(-2px) !important;
+}
+
+.ctv-export-icon-wrap {
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: 12px !important;
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-shadow: 0 4px 10px rgba(99, 102, 241, 0.35) !important;
+  margin-bottom: 6px !important;
+}
+
+.ctv-export-icon-emoji {
+  font-size: 22px !important;
+  line-height: 1 !important;
+}
+
+.ctv-menu-export-item .menu-label {
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  color: #4338ca !important;
+  margin-top: 4px !important;
+  line-height: 1.2 !important;
+}
+
+/* Debt Modal Overlay */
+.ctv-debt-overlay {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  background: rgba(15, 23, 42, 0.65) !important;
+  backdrop-filter: blur(4px) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  z-index: 100000 !important;
+  animation: ctvDebtFadeIn 0.2s ease-out !important;
+}
+
+@keyframes ctvDebtFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.ctv-debt-dialog {
+  background: #ffffff !important;
+  width: 95vw !important;
+  max-width: 1240px !important;
+  height: 90vh !important;
+  max-height: 860px !important;
+  border-radius: 14px !important;
+  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
+}
+
+/* Header */
+.ctv-debt-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 16px 24px !important;
+  background: #ffffff !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+
+.ctv-debt-title-group {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+}
+
+.ctv-debt-title-icon {
+  font-size: 26px !important;
+  line-height: 1 !important;
+}
+
+.ctv-debt-title {
+  font-size: 18px !important;
+  font-weight: 700 !important;
+  color: #1e293b !important;
+  margin: 0 !important;
+}
+
+.ctv-debt-subtitle {
+  font-size: 13px !important;
+  color: #64748b !important;
+  margin-top: 2px !important;
+}
+
+.ctv-debt-close-btn {
+  background: #f1f5f9 !important;
+  border: none !important;
+  font-size: 18px !important;
+  color: #64748b !important;
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 8px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+}
+
+.ctv-debt-close-btn:hover {
+  background: #fee2e2 !important;
+  color: #ef4444 !important;
+}
+
+/* Control Toolbar */
+.ctv-debt-toolbar {
+  padding: 12px 24px !important;
+  background: #f8fafc !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 16px !important;
+  flex-wrap: wrap !important;
+}
+
+.ctv-debt-search-box {
+  flex: 1 !important;
+  min-width: 260px !important;
+  max-width: 400px !important;
+  position: relative !important;
+}
+
+.ctv-debt-search-input {
+  width: 100% !important;
+  box-sizing: border-box !important;
+  padding: 8px 12px 8px 34px !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 8px !important;
+  font-size: 13.5px !important;
+  outline: none !important;
+  transition: border-color 0.15s ease !important;
+}
+
+.ctv-debt-search-input:focus {
+  border-color: #6366f1 !important;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15) !important;
+}
+
+.ctv-debt-search-icon {
+  position: absolute !important;
+  left: 10px !important;
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  color: #94a3b8 !important;
+  font-size: 14px !important;
+}
+
+.ctv-debt-actions-group {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+}
+
+.ctv-btn-refresh-list {
+  padding: 8px 14px !important;
+  background: #ffffff !important;
+  color: #475569 !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 8px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  transition: all 0.15s ease !important;
+}
+
+.ctv-btn-refresh-list:hover {
+  background: #f1f5f9 !important;
+  border-color: #94a3b8 !important;
+}
+
+.ctv-btn-export-all {
+  padding: 8px 18px !important;
+  background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%) !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 8px !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  cursor: pointer !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  box-shadow: 0 4px 10px rgba(79, 70, 229, 0.3) !important;
+  transition: all 0.15s ease !important;
+}
+
+.ctv-btn-export-all:hover {
+  background: linear-gradient(135deg, #4338ca 0%, #4f46e5 100%) !important;
+  transform: translateY(-1px) !important;
+}
+
+.ctv-btn-export-all:disabled {
+  opacity: 0.6 !important;
+  cursor: not-allowed !important;
+  transform: none !important;
+}
+
+/* Progress Bar Card */
+.ctv-debt-progress-card {
+  padding: 10px 24px !important;
+  background: #eef2ff !important;
+  border-bottom: 1px solid #c7d2fe !important;
+  display: none;
+}
+
+.ctv-debt-progress-header {
+  display: flex !important;
+  justify-content: space-between !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  color: #3730a3 !important;
+  margin-bottom: 6px !important;
+}
+
+.ctv-debt-progress-track {
+  width: 100% !important;
+  height: 8px !important;
+  background: #c7d2fe !important;
+  border-radius: 4px !important;
+  overflow: hidden !important;
+}
+
+.ctv-debt-progress-fill {
+  height: 100% !important;
+  background: #4f46e5 !important;
+  width: 0% !important;
+  transition: width 0.25s ease !important;
+}
+
+/* Kanban Board Body */
+.ctv-kanban-board {
+  flex: 1 !important;
+  display: grid !important;
+  grid-template-columns: 1fr 1fr 1fr !important;
+  gap: 16px !important;
+  padding: 16px 24px !important;
+  overflow-y: auto !important;
+  background: #f1f5f9 !important;
+}
+
+.ctv-kanban-col {
+  background: #ffffff !important;
+  border-radius: 10px !important;
+  border: 1px solid #e2e8f0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  overflow: hidden !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05) !important;
+}
+
+.ctv-kanban-col-header {
+  padding: 12px 16px !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  border-bottom: 2px solid transparent !important;
+}
+
+.ctv-col-header-week {
+  background: #eef2ff !important;
+  color: #3730a3 !important;
+  border-color: #6366f1 !important;
+}
+
+.ctv-col-header-all {
+  background: #ecfdf5 !important;
+  color: #065f46 !important;
+  border-color: #10b981 !important;
+}
+
+.ctv-col-header-pending {
+  background: #fffbeb !important;
+  color: #92400e !important;
+  border-color: #f59e0b !important;
+}
+
+.ctv-kanban-badge {
+  padding: 2px 8px !important;
+  border-radius: 12px !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  background: rgba(0, 0, 0, 0.08) !important;
+}
+
+.ctv-kanban-col-body {
+  flex: 1 !important;
+  padding: 12px !important;
+  overflow-y: auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+}
+
+/* Customer Card */
+.ctv-customer-card {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  border-radius: 8px !important;
+  padding: 12px !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04) !important;
+  transition: all 0.15s ease !important;
+  position: relative !important;
+  cursor: grab !important;
+  user-select: none !important;
+}
+
+.ctv-customer-card:active {
+  cursor: grabbing !important;
+}
+
+.ctv-customer-card.ctv-card-dragging {
+  opacity: 0.4 !important;
+  transform: scale(0.97) !important;
+  border: 2px dashed #3b82f6 !important;
+  box-shadow: 0 8px 16px rgba(59, 130, 246, 0.2) !important;
+}
+
+.ctv-card-grip {
+  display: inline-flex !important;
+  align-items: center !important;
+  margin-right: 6px !important;
+  color: #94a3b8 !important;
+  font-size: 13px !important;
+  letter-spacing: -1px !important;
+  cursor: grab !important;
+  transition: color 0.15s ease !important;
+}
+
+.ctv-customer-card:hover .ctv-card-grip {
+  color: #3b82f6 !important;
+}
+
+.ctv-kanban-col.ctv-drag-over,
+.ctv-kanban-col-body.ctv-drag-over {
+  background-color: #f0fdf4 !important;
+  border-color: #22c55e !important;
+  outline: 2px dashed #22c55e !important;
+  outline-offset: -2px !important;
+  border-radius: 8px !important;
+}
+
+.ctv-customer-card:hover {
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1) !important;
+  border-color: #cbd5e1 !important;
+}
+
+.ctv-card-top {
+  display: flex !important;
+  justify-content: space-between !important;
+  align-items: flex-start !important;
+  margin-bottom: 6px !important;
+}
+
+.ctv-card-name {
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  color: #0f172a !important;
+  word-break: break-word !important;
+}
+
+.ctv-card-debt {
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  color: #dc2626 !important;
+  white-space: nowrap !important;
+}
+
+.ctv-card-meta {
+  font-size: 11.5px !important;
+  color: #64748b !important;
+  margin-bottom: 10px !important;
+  display: flex !important;
+  gap: 8px !important;
+  flex-wrap: wrap !important;
+}
+
+.ctv-card-actions {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px !important;
+  border-top: 1px dashed #f1f5f9 !important;
+  padding-top: 8px !important;
+}
+
+.ctv-card-moves {
+  display: flex !important;
+  gap: 4px !important;
+}
+
+.ctv-btn-move {
+  padding: 4px 8px !important;
+  border-radius: 4px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  border: 1px solid #cbd5e1 !important;
+  background: #ffffff !important;
+  color: #334155 !important;
+  cursor: pointer !important;
+  transition: all 0.12s ease !important;
+}
+
+.ctv-btn-move:hover {
+  background: #f1f5f9 !important;
+  border-color: #94a3b8 !important;
+}
+
+.ctv-btn-export-single {
+  padding: 4px 10px !important;
+  border-radius: 4px !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  border: 1px solid #c7d2fe !important;
+  background: #eef2ff !important;
+  color: #4338ca !important;
+  cursor: pointer !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  transition: all 0.12s ease !important;
+}
+
+.ctv-btn-export-single:hover {
+  background: #4f46e5 !important;
+  color: #ffffff !important;
+  border-color: #4f46e5 !important;
+}
+
+.ctv-btn-export-single.loading {
+  opacity: 0.7 !important;
+  cursor: wait !important;
+}
+
+.ctv-btn-export-single.success {
+  background: #ecfdf5 !important;
+  color: #065f46 !important;
+  border-color: #6ee7b7 !important;
+}
+
+.ctv-card-status-badge {
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  padding: 2px 6px !important;
+  border-radius: 4px !important;
+}
+
+
+

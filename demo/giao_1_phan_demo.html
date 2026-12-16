@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <title>Demo: Giao 1 phần (Dữ liệu giả)</title>
+  <link rel="stylesheet" href="../partial-delivery/ui.css" />
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 24px; background: #f1f5f9; color: #0f172a; }
+    .demo-layout { display: flex; gap: 20px; max-width: 1100px; margin: 0 auto; }
+    .demo-main { flex: 1; background: #fff; padding: 16px; border-radius: 10px; border: 1px solid #cbd5e1; }
+    .demo-sidebar { width: 320px; background: #fff; padding: 16px; border-radius: 10px; border: 1px solid #cbd5e1; }
+    .demo-pos-btn { width: 100%; padding: 10px; border: none; border-radius: 6px; font-weight: 700; cursor: pointer; margin-top: 6px; }
+    .demo-pay-btn { background: #16a34a; color: #fff; }
+    .demo-fail-btn { background: #dc2626; color: #fff; }
+  </style>
+</head>
+<body>
+  <div class="demo-layout">
+    <div class="demo-main">
+      <h2 style="margin-top:0;">Demo Giao 1 phần (Dữ liệu giả — không kết nối MISA thật)</h2>
+      <p style="font-size:13px;color:#475569;">
+        Trang này dùng module thật (<code>domain.js</code>, <code>store.js</code>, <code>misa-adapter.js</code>, <code>ui.js</code>) với dữ liệu hóa đơn giả để shop thử nghiệm đầy đủ luồng trước khi dùng thực tế.
+      </p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+        <button id="demo-open-board" class="pd-btn pd-btn-primary">Mở bảng Giao 1 phần (<span id="demo-badge-count">0</span>)</button>
+        <button id="demo-seed-data" class="pd-btn">Nạp 3 hóa đơn mẫu</button>
+        <button id="demo-switch-draft" class="pd-btn">Chuyển sang đơn/tab mới (Draft 2)</button>
+      </div>
+      <div id="demo-log" style="font-size:12px;background:#f8fafc;padding:10px;border-radius:6px;border:1px solid #e2e8f0;min-height:120px;"></div>
+    </div>
+
+    <div class="demo-sidebar">
+      <h3 style="margin-top:0;">Sidebar POS (Mô phỏng)</h3>
+      <div style="font-size:12px;margin-bottom:8px;">Đang xem: <b id="demo-draft-label">Draft 1</b></div>
+      <div id="demo-pd-toggle-slot"></div>
+      <button class="demo-pos-btn" style="background:#e2e8f0;">Lưu tạm (F10)</button>
+      <button id="demo-btn-pay-ok" class="demo-pos-btn demo-pay-btn">Thu tiền (F9) - Mô phỏng thành công</button>
+      <button id="demo-btn-pay-fail" class="demo-pos-btn demo-fail-btn">Thu tiền (F9) - Mô phỏng MISA lỗi (Success: false)</button>
+    </div>
+  </div>
+
+  <script src="../partial-delivery/domain.js"></script>
+  <script src="../partial-delivery/store.js"></script>
+  <script src="../partial-delivery/misa-adapter.js"></script>
+  <script src="../partial-delivery/ui.js"></script>
+  <script>
+    (function () {
+      const Domain = window.PartialDeliveryDomain;
+      const Store = window.PartialDeliveryStore;
+      const Adapter = window.PartialDeliveryAdapter;
+      const UI = window.PartialDeliveryUI;
+
+      const tenant = { companyCode: 'cobedenim', branchId: 'demo-branch-01' };
+      const actor = { name: 'Nhân viên Demo', userId: 'demo-user', source: 'manual_input' };
+      const repo = Store.createRepository(Store.createMemoryStorageEngine());
+      const toggleMgr = Adapter.createDraftToggleManager();
+      let currentDraftKey = 'draft-1';
+      let demoCounter = 100;
+
+      function log(msg) {
+        const el = document.getElementById('demo-log');
+        const line = document.createElement('div');
+        line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+        el.prepend(line);
+      }
+
+      const mockInvoices = [
+        {
+          RefID: 'demo-ref-001',
+          RefNo: 'DEMO-001',
+          RefDate: new Date().toISOString(),
+          BranchID: tenant.branchId,
+          CustomerName: 'Khách Demo A',
+          TotalAmount: 950000,
+          SAInvoiceDetails: [
+            { RefDetailID: 'd1-line-1', SKUCode: 'QJEAN01-XA-L', InventoryItemName: 'Quần Jean Demo (Xanh/L)', Quantity: 1, UnitPrice: 500000, TotalAmount: 500000 },
+            { RefDetailID: 'd1-line-2', SKUCode: 'ATHUN02-DE-M', InventoryItemName: 'Áo Thun Demo (Đen/M)', Quantity: 1, UnitPrice: 450000, TotalAmount: 450000 }
+          ]
+        },
+        {
+          RefID: 'demo-ref-002',
+          RefNo: 'DEMO-002',
+          RefDate: new Date().toISOString(),
+          BranchID: tenant.branchId,
+          CustomerName: 'Khách Demo B',
+          TotalAmount: 1200000,
+          SAInvoiceDetails: [
+            { RefDetailID: 'd2-line-1', SKUCode: 'AKHOAC03-NA-XL', InventoryItemName: 'Áo Khoác Demo (Nâu/XL)', Quantity: 3, UnitPrice: 400000, TotalAmount: 1200000 }
+          ]
+        },
+        {
+          RefID: 'demo-ref-003',
+          RefNo: 'DEMO-003',
+          RefDate: new Date().toISOString(),
+          BranchID: tenant.branchId,
+          CustomerName: 'Khách Demo C',
+          TotalAmount: 700000,
+          SAInvoiceDetails: [
+            { RefDetailID: 'd3-line-1', SKUCode: 'QSHORT04-TR-S', InventoryItemName: 'Quần Short Demo (Trắng/S)', Quantity: 1, UnitPrice: 350000, TotalAmount: 350000 },
+            { RefDetailID: 'd3-line-2', SKUCode: 'QSHORT04-TR-M', InventoryItemName: 'Quần Short Demo (Trắng/M)', Quantity: 1, UnitPrice: 350000, TotalAmount: 350000 }
+          ]
+        }
+      ];
+
+      const api = {
+        listRecords: (t) => repo.listRecords(t),
+        getRecordWithEvents: (k) => repo.getRecordWithEvents(k),
+        getPendingIntents: (t) => repo.getPendingIntents(t),
+        reportOutcome: (p) => repo.reportOutcome(p),
+        markAllAccepted: (p) => repo.markAllAccepted(p),
+        receiveReturnBatch: (p) => repo.receiveReturnBatch(p),
+        confirmRestock: (p) => repo.confirmRestock(p),
+        adjustQuantities: (p) => repo.adjustQuantities(p),
+        exportBackup: (t) => repo.exportBackup(t),
+        importBackup: (p) => repo.importBackup(p),
+        reconcileWithMisa: async () => { log('Demo: Đối chiếu MISA giả lập OK.'); },
+        addInvoiceByRefId: async ({ refId, tenant: t, actor: a }) => {
+          const found = mockInvoices.find((m) => m.RefID === refId);
+          if (!found) throw new Error('Không tìm thấy hóa đơn mẫu.');
+          return repo.createTracking({ invoiceData: found, tenant: t, actor: a, source: 'demo_manual' });
+        },
+        retryPendingIntent: async () => {}
+      };
+
+      const ui = UI.createController({
+        api,
+        getActor: () => actor,
+        getTenant: () => tenant,
+        autoCaptureVerified: true,
+        onOpenInvoiceSearch: async (q) => mockInvoices.filter((m) => m.RefNo.includes(q.toUpperCase()) || m.RefID === q).map((m) => ({
+          refId: m.RefID, refNo: m.RefNo, refDate: m.RefDate, customerName: m.CustomerName, totalAmount: m.TotalAmount
+        }))
+      });
+
+      const autoCtrl = Adapter.createAutoCaptureController({
+        verified: true,
+        toggleManager: toggleMgr,
+        savePendingIntent: (i) => repo.savePendingIntent(i),
+        deletePendingIntent: (id) => repo.deletePendingIntent(id),
+        fetchInvoiceDetail: async (refId) => mockInvoices.find((m) => m.RefID === refId),
+        createTrackingRecord: (p) => repo.createTracking(p),
+        getCurrentTenant: () => tenant,
+        getCurrentActor: () => actor,
+        onSuccess: (rec) => {
+          log(`Đã thêm hóa đơn ${rec.refNo} vào theo dõi Giao 1 phần.`);
+          renderToggle();
+          updateBadge();
+        },
+        onMisaFailure: (info) => {
+          log(`MISA thất bại: ${info.message}`);
+          UI.showToast(info.message, 'error');
+        }
+      });
+
+      async function updateBadge() {
+        const recs = await repo.listRecords(tenant);
+        const counts = Domain.computeFilterCounts(recs);
+        document.getElementById('demo-badge-count').textContent = counts.incompleteTotal;
+      }
+
+      function renderToggle() {
+        const slot = document.getElementById('demo-pd-toggle-slot');
+        const st = toggleMgr.getState(currentDraftKey);
+        slot.innerHTML = `
+          <div class="pd-sidebar-wrap">
+            <div class="pd-toggle-row">
+              <label class="pd-toggle-label">
+                <input type="checkbox" id="demo-pd-checkbox" ${st.enabled ? 'checked' : ''} />
+                <span>Giao 1 phần</span>
+              </label>
+            </div>
+            ${st.enabled ? '<div class="pd-toggle-note">Theo dõi hàng khách nhận và hàng cần trả về</div>' : ''}
+          </div>
+        `;
+        document.getElementById('demo-pd-checkbox').addEventListener('change', (e) => {
+          toggleMgr.setEnabled(currentDraftKey, e.target.checked);
+          renderToggle();
+          log(`${currentDraftKey}: Giao 1 phần = ${e.target.checked ? 'BẬT' : 'TẮT'}`);
+        });
+      }
+
+      document.getElementById('demo-open-board').addEventListener('click', () => ui.openModal('list'));
+      document.getElementById('demo-switch-draft').addEventListener('click', () => {
+        currentDraftKey = currentDraftKey === 'draft-1' ? 'draft-2' : 'draft-1';
+        document.getElementById('demo-draft-label').textContent = currentDraftKey;
+        renderToggle();
+        log(`Chuyển sang ${currentDraftKey} (mặc định tắt nếu đơn mới).`);
+      });
+
+      document.getElementById('demo-seed-data').addEventListener('click', async () => {
+        for (const inv of mockInvoices) {
+          await repo.createTracking({ invoiceData: inv, tenant, actor, operationId: `seed::${inv.RefID}`, source: 'demo_seed' });
+        }
+        await updateBadge();
+        log('Đã nạp 3 hóa đơn mẫu.');
+      });
+
+      document.getElementById('demo-btn-pay-ok').addEventListener('click', async () => {
+        demoCounter += 1;
+        const refId = `demo-live-${demoCounter}`;
+        const refNo = `DEMO-${demoCounter}`;
+        await autoCtrl.preparePaymentIntent({ draftKey: currentDraftKey, cartSnapshot: { items: 1 } });
+        await autoCtrl.handlePaymentResponse({
+          draftKey: currentDraftKey,
+          httpOk: true,
+          companyCode: tenant.companyCode,
+          branchId: tenant.branchId,
+          responseBody: {
+            Success: true,
+            Data: {
+              RefID: refId,
+              RefNo: refNo,
+              BranchID: tenant.branchId,
+              RefDate: new Date().toISOString(),
+              CustomerName: 'Khách Demo Live',
+              SAInvoiceDetails: [
+                { RefDetailID: `${refId}-l1`, SKUCode: 'DEMO-SKU-XL', InventoryItemName: 'Sản phẩm Demo (XL)', Quantity: 2, UnitPrice: 300000, TotalAmount: 600000 }
+              ]
+            }
+          }
+        });
+        await updateBadge();
+      });
+
+      document.getElementById('demo-btn-pay-fail').addEventListener('click', async () => {
+        await autoCtrl.preparePaymentIntent({ draftKey: currentDraftKey, cartSnapshot: { items: 1 } });
+        await autoCtrl.handlePaymentResponse({
+          draftKey: currentDraftKey,
+          httpOk: true,
+          responseBody: { Success: false, ErrorMessage: 'Mô phỏng lỗi nghiệp vụ MISA' }
+        });
+      });
+
+      renderToggle();
+      updateBadge();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+# Sensitive tokens & keys
+api_hoa_don.txt
+fetch_thu_no.txt
+.env
+*.env
+node_modules/
+.vscode/
+
+.agents/
+*.xlsx
+popup_hoa_don.txt
+resp_api_hoa_don.txt
+resp_thu_no.txt
+__pycache__/

@@ -1,0 +1,142 @@
+[
+  {
+    "test": "test_add_invoice_date_picker.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "test": "test_auth_context.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "test": "test_cancel_invoice.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "test": "test_cancel_terminal.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "test": "test_close_delivery_shift.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "test": "test_complete_shipping_info_editor.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "test": "test_ctv_sender_and_recovery.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "test": "test_debt_export_logic.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "test": "test_delivery_summary_and_no_restock.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "test": "test_dom_simulation.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "test": "test_extension_version.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "test": "test_giao_sg.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "test": "test_handover_and_return_notes.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "test": "test_invoice_amount_checkbox.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "test": "test_invoice_detail_readiness.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "test": "test_invoice_list_detail_customer.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "test": "test_invoice_logic.js",
+    "exit": 1,
+    "error": " at Module._compile (node:internal/modules/cjs/loader:1968:14)\n    at Object..js (node:internal/modules/cjs/loader:2108:10)\n    at Module.load (node:internal/modules/cjs/loader:1690:32)\n    at Module._load (node:internal/modules/cjs/loader:1480:12)\n    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)\n    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\n    at node:internal/main/run_main_module:33:47 {\n  errno: -4058,\n  code: 'ENOENT',\n  syscall: 'open',\n  path: 'D:\\\\FPT\\\\project\\\\support_cobodenim\\\\toolCalcCTV\\\\resp_thu_no.txt'\n}\n\nNode.js v26.13.1\n"
+  },
+  {
+    "test": "test_logic.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "test": "test_misa_partial_edit.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "test": "test_optional_recipient_and_7col.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "test": "test_optional_sender.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "test": "test_partial_delivery.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "test": "test_refresh_from_misa.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "test": "test_refresh_products_after_exchange.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "test": "test_save_sync_auto_capture.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "test": "test_selected_customer_context.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "test": "test_simplify_shipping_and_address.js",
+    "exit": 0,
+    "error": ""
+  },
+  {
+    "test": "test_waiting_handover_default.js",
+    "exit": 0,
+    "error": ""
+  }
+]
